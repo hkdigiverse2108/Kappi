@@ -14,6 +14,7 @@ import * as faqApi from '../../api/faqApi';
 import * as policyApi from '../../api/policyApi';
 import * as footerApi from '../../api/footerApi';
 import * as announcementApi from '../../api/announcementApi';
+import * as deliverySettingsApi from '../../api/deliverySettingsApi';
 import * as paymentSettingsApi from '../../api/paymentSettingsApi';
 import * as orderApi from '../../api/orderApi';
 import * as orderCategoryApi from '../../api/orderCategoryApi';
@@ -511,6 +512,61 @@ export const useAdminStore = create(
         }
       },
       updateOrderStatus: (id, newStatus) => get().updateOrder(id, { status: newStatus }),
+      shipOrder: async (id, overrides = {}) => {
+        try {
+          const saved = await orderApi.shipOrder(id, overrides);
+          set((state) => ({ orders: state.orders.map((o) => (o.id === id ? saved : o)) }));
+          get().logActivity('Orders', `Booked Selloship AWB ${saved.fulfillment?.awb} for #${saved.orderNumber}`);
+          return saved;
+        } catch (err) {
+          get().addToast({ type: 'error', title: 'Shipment Failed', message: err.message });
+          return null;
+        }
+      },
+      syncOrderTracking: async (id) => {
+        try {
+          const saved = await orderApi.syncOrderTracking(id);
+          set((state) => ({ orders: state.orders.map((o) => (o.id === id ? saved : o)) }));
+          get().logActivity('Orders', `Synced Selloship tracking for #${saved.orderNumber}`);
+          return saved;
+        } catch (err) {
+          get().addToast({ type: 'error', title: 'Sync Failed', message: err.message });
+          return null;
+        }
+      },
+      cancelOrderShipment: async (id) => {
+        try {
+          const saved = await orderApi.cancelOrderShipment(id);
+          set((state) => ({ orders: state.orders.map((o) => (o.id === id ? saved : o)) }));
+          get().logActivity('Orders', `Cancelled Selloship AWB for #${saved.orderNumber}`);
+          return saved;
+        } catch (err) {
+          get().addToast({ type: 'error', title: 'Cancel Failed', message: err.message });
+          return null;
+        }
+      },
+      createReversePickup: async (id, overrides = {}) => {
+        try {
+          const saved = await orderApi.createReversePickup(id, overrides);
+          set((state) => ({ orders: state.orders.map((o) => (o.id === id ? saved : o)) }));
+          get().logActivity('Orders', `Booked Reverse Pickup AWB ${saved.fulfillment?.reverseAwb} for #${saved.orderNumber}`);
+          return saved;
+        } catch (err) {
+          get().addToast({ type: 'error', title: 'Reverse Pickup Failed', message: err.message });
+          return null;
+        }
+      },
+      generateOrderManifest: async (orderIds) => {
+        try {
+          const res = await orderApi.generateManifest(orderIds);
+          await get().loadOrders();
+          get().logActivity('Orders', `Generated Selloship manifest #${res.manifestNumber}`);
+          return res;
+        } catch (err) {
+          get().addToast({ type: 'error', title: 'Manifest Failed', message: err.message });
+          return null;
+        }
+      },
       deleteOrder: async (id) => {
         try {
           await orderApi.deleteOrder(id);
@@ -763,6 +819,33 @@ export const useAdminStore = create(
           razorpayConfig: { ...(state.razorpayConfig || initialRazorpayConfig), ...updates }
         }));
         get().logActivity('Payments', 'Updated Razorpay payment gateway credentials');
+      },
+
+      // Selloship 2.0 Delivery Partner settings - stored in MongoDB (/api/delivery-settings)
+      deliverySettings: null,
+      loadDeliverySettings: async () => {
+        try {
+          set({ deliverySettings: await deliverySettingsApi.fetchDeliverySettings() });
+        } catch (err) {
+          console.error('Failed to load delivery settings:', err);
+        }
+      },
+      saveDeliverySettings: async (settings) => {
+        try {
+          const saved = await deliverySettingsApi.saveDeliverySettings(settings);
+          set({ deliverySettings: saved });
+          get().logActivity('Delivery', 'Updated Selloship delivery partner settings');
+          return saved;
+        } catch (err) {
+          get().addToast({ type: 'error', title: 'Save Failed', message: err.message });
+          throw err;
+        }
+      },
+      testDeliveryConnection: async () => {
+        const res = await deliverySettingsApi.testDeliveryConnection();
+        if (res.settings) set({ deliverySettings: res.settings });
+        get().logActivity('Delivery', 'Verified Selloship API connection');
+        return res;
       },
 
       // Payment options the checkout shows (COD / Razorpay) - from the backend (GET /api/payment-settings),

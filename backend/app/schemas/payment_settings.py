@@ -20,6 +20,9 @@ class PaymentSettings(BaseModel):
     """Payment options shown at checkout, as set in Admin > Delivery & Payments > Payment Gateway."""
     codEnabled: bool = True
     razorpayEnabled: bool = False
+    razorpayMode: Literal["Live", "Test"] = "Test"
+    razorpayKeyId: str = ""
+    razorpayKeySecret: str = ""
     codCharge: PaymentAdjustment = PaymentAdjustment()
     prepaidDiscount: PaymentAdjustment = PaymentAdjustment(type="percent")
 

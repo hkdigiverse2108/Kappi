@@ -20,6 +20,10 @@ async def get_order_by_number(db, order_number: str):
     return await db[ORDER_COLLECTION].find_one({"orderNumber": order_number}, {"_id": 0})
 
 
+async def get_order_by_awb(db, awb: str):
+    return await db[ORDER_COLLECTION].find_one({"fulfillment.awb": awb}, {"_id": 0})
+
+
 async def insert_order(db, order: dict):
     # insert_one adds _id to the dict it is given, so a copy is stored
     await db[ORDER_COLLECTION].insert_one(dict(order))

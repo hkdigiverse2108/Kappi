@@ -53,6 +53,12 @@ class CheckoutOrder(BaseModel):
     notes: str = Field(default="", max_length=1000)
 
 
+class RazorpayVerifyOrder(CheckoutOrder):
+    razorpayOrderId: str = Field(min_length=1)
+    razorpayPaymentId: str = Field(min_length=1)
+    razorpaySignature: str = Field(min_length=1)
+
+
 class ManualOrderItem(BaseModel):
     productId: str = ""
     title: str = Field(min_length=1)

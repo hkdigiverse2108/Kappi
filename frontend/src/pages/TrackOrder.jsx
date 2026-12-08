@@ -126,6 +126,15 @@ export const TrackOrder = () => {
                 ? `Carrier: ${orderDetails.carrier}${orderDetails.trackingNumber ? ` • AWB: ${orderDetails.trackingNumber}` : ''}`
                 : `Placed on ${orderDetails.date}`}
             </p>
+            {(orderDetails.lastLocation || orderDetails.lastCarrierStatus) && (
+              <p className="text-[11px] text-emerald-deep font-medium mt-1 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {orderDetails.lastCarrierStatus ? `${orderDetails.lastCarrierStatus}` : ''}
+                  {orderDetails.lastLocation ? ` • ${orderDetails.lastLocation}` : ''}
+                </span>
+              </p>
+            )}
           </div>
           <div className="bg-emerald-soft px-4 py-2.5 rounded-2xl text-left sm:text-right">
             <span className="text-[11px] text-emerald-deep font-bold">Current Status</span>

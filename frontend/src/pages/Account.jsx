@@ -344,6 +344,12 @@ export const Account = () => {
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-soft text-emerald-deep flex items-center gap-1">
                           <CheckCircle className="w-3.5 h-3.5 text-success" /> {order.status}
                         </span>
+                        {(order.carrier || order.trackingNumber) && (
+                          <span className="text-[11px] text-muted">
+                            {order.carrier ? `${order.carrier}` : 'Courier'}
+                            {order.trackingNumber ? ` • AWB: ${order.trackingNumber}` : ''}
+                          </span>
+                        )}
                         <Link
                           to={`/track-order?orderId=${order.id}`}
                           className="btn-primary text-xs py-2 px-4 flex items-center gap-1"

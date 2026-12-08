@@ -21,6 +21,8 @@ const sendJson = (url, method, body) =>
 
 // Website checkout: prices and the total are worked out again by the backend
 export const placeOrder = (order) => sendJson(ORDERS_URL, 'POST', order);
+export const createRazorpayOrder = (order) => sendJson(`${ORDERS_URL}/razorpay/create`, 'POST', order);
+export const verifyRazorpayOrder = (payload) => sendJson(`${ORDERS_URL}/razorpay/verify`, 'POST', payload);
 
 // Orders of the signed-in customer (My Account)
 export const fetchMyOrders = () => fetch(`${ORDERS_URL}/mine`).then(handleResponse);
@@ -33,6 +35,14 @@ export const trackOrder = (orderNumber) =>
 export const fetchOrders = () => fetch(ORDERS_URL).then(handleResponse);
 export const createManualOrder = (order) => sendJson(`${ORDERS_URL}/manual`, 'POST', order);
 export const updateOrder = (id, changes) => sendJson(`${ORDERS_URL}/${encodeURIComponent(id)}`, 'PATCH', changes);
+export const shipOrder = (id, body = {}) => sendJson(`${ORDERS_URL}/${encodeURIComponent(id)}/ship`, 'POST', body);
+export const syncOrderTracking = (id) =>
+  fetch(`${ORDERS_URL}/${encodeURIComponent(id)}/sync-tracking`, { method: 'POST' }).then(handleResponse);
+export const cancelOrderShipment = (id) =>
+  fetch(`${ORDERS_URL}/${encodeURIComponent(id)}/cancel-shipment`, { method: 'POST' }).then(handleResponse);
+export const createReversePickup = (id, body = {}) =>
+  sendJson(`${ORDERS_URL}/${encodeURIComponent(id)}/reverse-pickup`, 'POST', body);
+export const generateManifest = (orderIds) => sendJson(`${ORDERS_URL}/manifest`, 'POST', { orderIds });
 // Read / unread in the admin notifications (no ids = every order)
 export const markOrdersRead = (ids, read = true) => sendJson(`${ORDERS_URL}/read`, 'POST', { ids, read });
 export const deleteOrder = (id) =>
@@ -53,6 +63,9 @@ export const toCustomerOrder = (order) => ({
   carrier: order.fulfillment?.courier || '',
   trackingNumber: order.fulfillment?.awb || '',
   trackingUrl: order.fulfillment?.trackingUrl || '',
+  lastCarrierStatus: order.fulfillment?.lastCarrierStatus || '',
+  lastLocation: order.fulfillment?.lastLocation || '',
+  lastSyncedAt: order.fulfillment?.lastSyncedAt || '',
   items: (order.items || []).map((it) => ({
     title: it.title,
     variantName: it.variant,

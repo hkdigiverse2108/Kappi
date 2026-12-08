@@ -43,14 +43,30 @@ export const WhatsAppPopup = () => {
     const last = lastSeenAt();
     const dueAt = last === null ? OPENED_AT + delaySeconds * 1000 : repeatSeconds > 0 ? last + repeatSeconds * 1000 : null;
     if (dueAt === null) return undefined;
-    // Load the image before the popup opens so it appears complete
+    let cancelled = false;
+    let imageReady = false;
+    let timerDone = false;
+    const tryOpen = () => {
+      if (!cancelled && imageReady && timerDone) {
+        markSeen();
+        setOpen(true);
+      }
+    };
+    // Load the image before the popup opens so a missing/404 image never shows a blank popup
     const preload = new Image();
+    preload.onload = () => {
+      imageReady = true;
+      tryOpen();
+    };
     preload.src = popup.image;
     const timer = setTimeout(() => {
-      markSeen();
-      setOpen(true);
+      timerDone = true;
+      tryOpen();
     }, Math.max(0, dueAt - Date.now()));
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [ready, open, delaySeconds, repeatSeconds, popup?.image]);
 
   useEffect(() => {
@@ -104,6 +120,7 @@ export const WhatsAppPopup = () => {
                   <img
                     src={popup.image}
                     alt="Chat with us on WhatsApp"
+                    onError={close}
                     className="block w-full h-full object-cover select-none"
                     draggable={false}
                   />

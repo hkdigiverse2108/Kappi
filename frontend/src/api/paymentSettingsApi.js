@@ -14,11 +14,15 @@ const handleResponse = async (res) => {
 
 export const fetchPaymentSettings = () => fetch(PAYMENT_SETTINGS_URL).then(handleResponse);
 
-// { codEnabled, razorpayEnabled, codCharge, prepaidDiscount } - at least one option must be on;
-// codCharge / prepaidDiscount are { enabled, type: 'percent' | 'amount', value }
+export const fetchAdminPaymentSettings = () => fetch(`${PAYMENT_SETTINGS_URL}/admin`).then(handleResponse);
+
+// { codEnabled, razorpayEnabled, razorpayMode, razorpayKeyId, razorpayKeySecret, codCharge, prepaidDiscount }
 export const savePaymentSettings = (settings) =>
   fetch(PAYMENT_SETTINGS_URL, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings)
   }).then(handleResponse);
+
+export const testRazorpayConnection = () =>
+  fetch(`${PAYMENT_SETTINGS_URL}/test`, { method: 'POST' }).then(handleResponse);

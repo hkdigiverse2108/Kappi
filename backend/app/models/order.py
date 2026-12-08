@@ -16,3 +16,4 @@ async def setup_order_indexes(db):
     await db[ORDER_COLLECTION].create_index("orderNumber", unique=True)
     await db[ORDER_COLLECTION].create_index("userId")
     await db[ORDER_COLLECTION].create_index("createdAt")
+    await db[ORDER_COLLECTION].create_index("fulfillment.awb")

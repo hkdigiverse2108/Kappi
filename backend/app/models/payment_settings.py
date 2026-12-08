@@ -7,6 +7,10 @@ PAYMENT_SETTINGS_DOC_ID = "payment_settings"
 DEFAULT_PAYMENT_SETTINGS = {
     "codEnabled": True,
     "razorpayEnabled": False,
+    "razorpayMode": "Test",  # "Live" | "Test"
+    "razorpayStatus": "Not Connected",  # "Active" | "Not Connected" | "Error"
+    "razorpayKeyId": "",
+    "razorpayKeySecret": "",
     # Extra charge added to COD orders and discount given on prepaid (online) orders;
     # "type" is "percent" (of the cart after other discounts) or "amount" (flat rupees)
     "codCharge": {"enabled": False, "type": "amount", "value": 0},

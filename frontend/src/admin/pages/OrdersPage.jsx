@@ -23,7 +23,9 @@ import {
   ChevronRight,
   Sparkles,
   ArrowRight,
-  Tags
+  Tags,
+  RefreshCw,
+  Download
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
 import { istDateTime } from '../../utils/istTime';
@@ -75,8 +77,22 @@ const HoverTip = ({ icon: Icon, title, text }) => {
 const formatOrderTime = istDateTime;
 
 export const OrdersPage = () => {
-  const { orders, addOrder, updateOrderStatus, updateOrder, deleteOrder, addToast, products, orderCategories, loadOrderCategories } =
-    useAdminStore();
+  const {
+    orders,
+    addOrder,
+    updateOrderStatus,
+    updateOrder,
+    shipOrder,
+    syncOrderTracking,
+    cancelOrderShipment,
+    createReversePickup,
+    generateOrderManifest,
+    deleteOrder,
+    addToast,
+    products,
+    orderCategories,
+    loadOrderCategories
+  } = useAdminStore();
   const [activeStatusFilter, setActiveStatusFilter] = useState('All');
 
   // Order categories: filter ('All', 'none' or a category id) and the add / edit / delete popup
@@ -109,6 +125,63 @@ export const OrdersPage = () => {
   // Editable shipping / status fields of the open order
   const [orderEdit, setOrderEdit] = useState(null);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [shippingBusy, setShippingBusy] = useState(''); // 'book' | 'sync' | 'cancel' | 'manifest' | 'rvp' | ''
+  const [billBusy, setBillBusy] = useState(''); // 'print' | 'download' | ''
+
+  const handleOrderBill = async (order, mode) => {
+    if (!order || billBusy) return;
+    setBillBusy(mode);
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/bill-pdf`);
+      if (!res.ok) throw new Error(`Could not generate bill (${res.status})`);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+
+      if (mode === 'download') {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = `${order.orderNumber || order.id}-bill.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+        addToast({ type: 'success', title: 'Bill Downloaded', message: `${order.orderNumber}-bill.pdf downloaded.` });
+        setBillBusy('');
+        return;
+      }
+
+      // Print mode: single hidden iframe so clicking Print never opens multiple dialogs
+      const existing = document.getElementById('kapee-bill-print-frame');
+      if (existing) existing.remove();
+      const iframe = document.createElement('iframe');
+      iframe.id = 'kapee-bill-print-frame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.src = blobUrl;
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } finally {
+          setTimeout(() => {
+            setBillBusy('');
+          }, 1200);
+          setTimeout(() => {
+            iframe.remove();
+            URL.revokeObjectURL(blobUrl);
+          }, 60000);
+        }
+      };
+      document.body.appendChild(iframe);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Bill Failed', message: err.message });
+      setBillBusy('');
+    }
+  };
   const openOrder = (order) => {
     setSelectedOrder(order);
     // Opening an order marks its notification as read
@@ -507,7 +580,17 @@ export const OrdersPage = () => {
       header: 'Status',
       className: 'whitespace-nowrap',
       accessor: 'status',
-      cell: (row) => <StatusBadge status={row.status} />
+      cell: (row) => (
+        <div className="space-y-1">
+          <StatusBadge status={row.status} />
+          {row.fulfillment?.awb && (
+            <p className="text-[10px] font-mono text-stone-400">
+              {row.fulfillment.courier ? `${row.fulfillment.courier} • ` : ''}
+              {row.fulfillment.awb}
+            </p>
+          )}
+        </div>
+      )
     },
     {
       header: 'Actions',
@@ -521,6 +604,24 @@ export const OrdersPage = () => {
             title="View order details"
           >
             <Eye className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            disabled={!!billBusy}
+            onClick={() => handleOrderBill(row, 'print')}
+            className="p-1.5 rounded-lg text-stone-500 hover:text-emerald-deep dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Print shipping bill"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            disabled={!!billBusy}
+            onClick={() => handleOrderBill(row, 'download')}
+            className="p-1.5 rounded-lg text-stone-500 hover:text-emerald-deep dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Download shipping bill PDF"
+          >
+            <Download className="w-4 h-4" />
           </button>
           <button
             onClick={() => {
@@ -863,6 +964,222 @@ export const OrdersPage = () => {
                 </div>
               </div>
             )}
+
+            {/* Selloship 2.0 Dispatch & Tracking */}
+            <div className="p-4 rounded-2xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-stone-400 font-bold uppercase text-[10px]">Selloship Logistics</span>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                    {selectedOrder.fulfillment?.awb
+                      ? `AWB: ${selectedOrder.fulfillment.awb}${selectedOrder.fulfillment.routingCode ? ` • Route: ${selectedOrder.fulfillment.routingCode}` : ''}`
+                      : 'Book a waybill to generate AWB and shipping label.'}
+                  </p>
+                </div>
+                {selectedOrder.fulfillment?.lastCarrierStatus && (
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-deep dark:text-emerald-300">
+                    {selectedOrder.fulfillment.lastCarrierStatus}
+                    {selectedOrder.fulfillment.lastLocation ? ` • ${selectedOrder.fulfillment.lastLocation}` : ''}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!selectedOrder.fulfillment?.awb && !['Cancelled', 'Delivered'].includes(selectedOrder.status) && (
+                  <button
+                    type="button"
+                    disabled={!!shippingBusy}
+                    onClick={async () => {
+                      setShippingBusy('book');
+                      const saved = await shipOrder(selectedOrder.id);
+                      setShippingBusy('');
+                      if (saved) {
+                        openOrder(saved);
+                        addToast({
+                          type: 'success',
+                          title: 'Waybill Booked',
+                          message: `AWB ${saved.fulfillment?.awb} generated via ${saved.fulfillment?.courier}.`
+                        });
+                      }
+                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-60"
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>{shippingBusy === 'book' ? 'Booking Waybill...' : 'Book Shipment (Selloship)'}</span>
+                  </button>
+                )}
+
+                {selectedOrder.fulfillment?.awb && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!!shippingBusy}
+                      onClick={async () => {
+                        setShippingBusy('sync');
+                        const saved = await syncOrderTracking(selectedOrder.id);
+                        setShippingBusy('');
+                        if (saved) {
+                          openOrder(saved);
+                          addToast({
+                            type: 'success',
+                            title: 'Tracking Synced',
+                            message: `Status: ${saved.fulfillment?.lastCarrierStatus || saved.status}`
+                          });
+                        }
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500 disabled:opacity-60"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${shippingBusy === 'sync' ? 'animate-spin' : ''}`} />
+                      <span>{shippingBusy === 'sync' ? 'Syncing...' : 'Sync Status'}</span>
+                    </button>
+
+                    {selectedOrder.fulfillment?.shippingLabel && (
+                      <a
+                        href={selectedOrder.fulfillment.shippingLabel}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Shipping Label</span>
+                      </a>
+                    )}
+
+                    {selectedOrder.fulfillment?.manifestUrl ? (
+                      <a
+                        href={selectedOrder.fulfillment.manifestUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Manifest #{selectedOrder.fulfillment.manifestNumber}</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!!shippingBusy}
+                        onClick={async () => {
+                          setShippingBusy('manifest');
+                          const res = await generateOrderManifest([selectedOrder.id]);
+                          setShippingBusy('');
+                          if (res) {
+                            const refreshed = useAdminStore.getState().orders.find((o) => o.id === selectedOrder.id);
+                            if (refreshed) openOrder(refreshed);
+                            addToast({
+                              type: 'success',
+                              title: 'Manifest Generated',
+                              message: `Manifest #${res.manifestNumber} ready.`
+                            });
+                          }
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500 disabled:opacity-60"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>{shippingBusy === 'manifest' ? 'Generating...' : 'Generate Manifest'}</span>
+                      </button>
+                    )}
+
+                    {!['Delivered', 'RTO/Returned'].includes(selectedOrder.status) && (
+                      <button
+                        type="button"
+                        disabled={!!shippingBusy}
+                        onClick={async () => {
+                          setShippingBusy('cancel');
+                          const saved = await cancelOrderShipment(selectedOrder.id);
+                          setShippingBusy('');
+                          if (saved) {
+                            openOrder(saved);
+                            addToast({
+                              type: 'info',
+                              title: 'AWB Cancelled',
+                              message: 'Shipment cancelled with Selloship.'
+                            });
+                          }
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-stone-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 disabled:opacity-60"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>{shippingBusy === 'cancel' ? 'Cancelling...' : 'Cancel AWB'}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {['Delivered', 'RTO/Returned'].includes(selectedOrder.status) && !selectedOrder.fulfillment?.reverseAwb && (
+                  <button
+                    type="button"
+                    disabled={!!shippingBusy}
+                    onClick={async () => {
+                      setShippingBusy('rvp');
+                      const saved = await createReversePickup(selectedOrder.id);
+                      setShippingBusy('');
+                      if (saved) {
+                        openOrder(saved);
+                        addToast({
+                          type: 'success',
+                          title: 'Reverse Pickup Booked',
+                          message: `Reverse AWB ${saved.fulfillment?.reverseAwb} created.`
+                        });
+                      }
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500 disabled:opacity-60"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{shippingBusy === 'rvp' ? 'Booking RVP...' : 'Book Reverse Pickup'}</span>
+                  </button>
+                )}
+
+                {selectedOrder.fulfillment?.reverseAwb && (
+                  <span className="text-[11px] text-stone-500 font-mono">
+                    Reverse AWB: {selectedOrder.fulfillment.reverseAwb}
+                    {selectedOrder.fulfillment.reverseLabel && (
+                      <>
+                        {' • '}
+                        <a
+                          href={selectedOrder.fulfillment.reverseLabel}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-emerald-deep underline"
+                        >
+                          RVP Label
+                        </a>
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Warehouse Shipping Bill (A5 Parcel Label) */}
+            <div className="p-4 rounded-2xl bg-white dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div>
+                <span className="text-stone-400 font-bold uppercase text-[10px]">Warehouse Parcel Bill (A5 Label)</span>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                  Print or download the shipping bill PDF to attach on the parcel for pickup.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={!!billBusy}
+                  onClick={() => handleOrderBill(selectedOrder, 'print')}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{billBusy === 'print' ? 'Opening Print...' : 'Print Bill'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!!billBusy}
+                  onClick={() => handleOrderBill(selectedOrder, 'download')}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{billBusy === 'download' ? 'Downloading...' : 'Download PDF'}</span>
+                </button>
+              </div>
+            </div>
 
             {/* Items Purchased */}
             <div className="space-y-2">

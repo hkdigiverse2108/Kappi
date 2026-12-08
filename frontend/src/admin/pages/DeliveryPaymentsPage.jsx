@@ -16,6 +16,9 @@ import { useAdminStore } from '../store/adminStore';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { triggerKapeeCelebration } from '../components/common/Confetti';
 import { PaymentAdjustmentRow, MiniSwitch } from '../components/common/PaymentAdjustments';
+import { fetchAdminPaymentSettings, testRazorpayConnection } from '../../api/paymentSettingsApi';
+import { fetchSelloshipLogs } from '../../api/deliverySettingsApi';
+import { istDateTime } from '../../utils/istTime';
 
 // Checkout payment options; older saved settings get the COD charge / prepaid discount switched off
 const DEFAULT_PAYMENT_OPTIONS = {
@@ -130,8 +133,10 @@ const ProviderHeader = ({ icon: Icon, tone, title, hint, status, testing, onTest
 
 export const DeliveryPaymentsPage = () => {
   const {
-    delhiveryConfig,
-    updateDelhiveryConfig,
+    deliverySettings,
+    loadDeliverySettings,
+    saveDeliverySettings,
+    testDeliveryConnection,
     razorpayConfig,
     updateRazorpayConfig,
     paymentSettings,
@@ -140,53 +145,119 @@ export const DeliveryPaymentsPage = () => {
     addToast
   } = useAdminStore();
 
-  const [activeTab, setActiveTab] = useState('delhivery'); // 'delhivery' | 'razorpay'
+  const [activeTab, setActiveTab] = useState('selloship'); // 'selloship' | 'razorpay'
 
-  // Delhivery local form state
-  const [delhiveryForm, setDelhiveryForm] = useState(
-    delhiveryConfig || {
-      name: 'Delhivery Direct Express',
-      status: 'Connected',
-      mode: 'Live',
-      apiToken: 'delh_live_9f8a32b91c8a331f',
-      clientName: 'KAPEE ENTERPRISE',
-      codEnabled: true
+  const [selloshipForm, setSelloshipForm] = useState({
+    enabled: false,
+    mode: 'Sandbox',
+    status: 'Not Connected',
+    baseUrl: 'https://selloship.in/api/lock_actvs/channels',
+    username: '',
+    password: '',
+    serviceType: 'Air',
+    isLabelPdf: true,
+    autoCreateWaybill: false,
+    defaultCourierId: '',
+    defaultCourierName: '',
+    defaultWeightGrams: 500,
+    defaultLengthCm: 15,
+    defaultBreadthCm: 15,
+    defaultHeightCm: 10,
+    pickupAddressId: '',
+    pickupAddress: { name: 'Kapee Enterprise', email: '', phone: '', address1: '', address2: '', city: '', state: '', pincode: '', country: 'India' },
+    returnAddressId: '',
+    returnSameAsPickup: true,
+    returnAddress: { name: 'Kapee Enterprise', email: '', phone: '', address1: '', address2: '', city: '', state: '', pincode: '', country: 'India' }
+  });
+
+  useEffect(() => {
+    loadDeliverySettings();
+  }, [loadDeliverySettings]);
+
+  useEffect(() => {
+    if (deliverySettings) {
+      setSelloshipForm((prev) => ({
+        ...prev,
+        ...deliverySettings,
+        pickupAddress: { ...prev.pickupAddress, ...(deliverySettings.pickupAddress || {}) },
+        returnAddress: { ...prev.returnAddress, ...(deliverySettings.returnAddress || {}) }
+      }));
     }
-  );
+  }, [deliverySettings]);
 
-  // Razorpay local form state
-  const [razorpayForm, setRazorpayForm] = useState(
-    razorpayConfig || {
-      name: 'Razorpay PG',
-      status: 'Active',
-      mode: 'Live',
-      keyId: 'rzp_live_8F9a21Bbc42',
-      keySecret: 'sec_live_9941a87b003c21',
-      methods: ['UPI (GPay / PhonePe / Paytm)', 'Cards (Visa / Master / RuPay)', 'Net Banking'],
-      autoCapture: true
-    }
-  );
+  // Razorpay local form state (loaded from backend /api/payment-settings/admin)
+  const [razorpayForm, setRazorpayForm] = useState({
+    status: razorpayConfig?.status || 'Not Connected',
+    mode: razorpayConfig?.mode || 'Test',
+    keyId: '',
+    keySecret: ''
+  });
 
-  // Which payment options the checkout shows (saved in the backend, unlike the forms above)
+  // Which payment options the checkout shows (saved in the backend)
   const [paymentOptions, setPaymentOptions] = useState(withPaymentDefaults(paymentSettings));
   useEffect(() => {
     loadPaymentSettings();
+    fetchAdminPaymentSettings()
+      .then((data) => {
+        setPaymentOptions(withPaymentDefaults(data));
+        setRazorpayForm({
+          status: data.razorpayStatus || 'Not Connected',
+          mode: data.razorpayMode || 'Test',
+          keyId: data.razorpayKeyId || '',
+          keySecret: data.razorpayKeySecret || ''
+        });
+      })
+      .catch(() => {});
   }, [loadPaymentSettings]);
   useEffect(() => {
     if (paymentSettings) setPaymentOptions(withPaymentDefaults(paymentSettings));
   }, [paymentSettings]);
 
   // Password / Secret visibility toggles
-  const [showDelhiveryToken, setShowDelhiveryToken] = useState(false);
+  const [showSelloshipPassword, setShowSelloshipPassword] = useState(false);
   const [showRazorpaySecret, setShowRazorpaySecret] = useState(false);
 
-  // Testing connection spinners
-  const [testingDelhivery, setTestingDelhivery] = useState(false);
+  // Testing connection & saving spinners
+  const [testingSelloship, setTestingSelloship] = useState(false);
+  const [savingSelloship, setSavingSelloship] = useState(false);
   const [testingRazorpay, setTestingRazorpay] = useState(false);
+
+  // Selloship API Logs (last 15 days)
+  const [selloshipLogs, setSelloshipLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logStatusFilter, setLogStatusFilter] = useState('');
+  const [logOrderSearch, setLogOrderSearch] = useState('');
+  const [expandedLogId, setExpandedLogId] = useState(null);
+
+  const loadSelloshipLogs = async (statusVal = logStatusFilter, orderVal = logOrderSearch) => {
+    setLogsLoading(true);
+    try {
+      const rows = await fetchSelloshipLogs({
+        status: statusVal || undefined,
+        orderNumber: orderVal.trim() || undefined,
+        limit: 200
+      });
+      setSelloshipLogs(rows || []);
+    } catch {
+      // ignore initial load error
+    } finally {
+      setLogsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'selloship') {
+      loadSelloshipLogs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  const webhookEndpoint =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/webhooks/selloship/order-status` : '/api/webhooks/selloship/order-status';
 
   // Copy helper
   const handleCopy = (text, label) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(text || '');
     addToast({
       type: 'info',
       title: 'Copied',
@@ -194,48 +265,94 @@ export const DeliveryPaymentsPage = () => {
     });
   };
 
-  // Test Delhivery API
-  const handleTestDelhivery = () => {
-    setTestingDelhivery(true);
-    setTimeout(() => {
-      setTestingDelhivery(false);
-      setDelhiveryForm((prev) => ({ ...prev, status: 'Connected' }));
-      updateDelhiveryConfig({ status: 'Connected' });
+  // Save Selloship Settings
+  const handleSaveSelloship = async (e) => {
+    if (e) e.preventDefault();
+    setSavingSelloship(true);
+    try {
+      const payload = {
+        ...selloshipForm,
+        defaultWeightGrams: Number(selloshipForm.defaultWeightGrams) || 500,
+        defaultLengthCm: Number(selloshipForm.defaultLengthCm) || 15,
+        defaultBreadthCm: Number(selloshipForm.defaultBreadthCm) || 15,
+        defaultHeightCm: Number(selloshipForm.defaultHeightCm) || 10
+      };
+      const saved = await saveDeliverySettings(payload);
+      setSelloshipForm((prev) => ({ ...prev, ...saved }));
       triggerKapeeCelebration();
       addToast({
         type: 'success',
-        title: 'Delhivery Connected',
-        message: 'Successfully verified Delhivery API credentials.'
+        title: 'Selloship Settings Saved',
+        message: 'Delivery partner credentials and warehouse address saved.'
       });
-    }, 900);
+    } catch {
+      // store shows toast
+    } finally {
+      setSavingSelloship(false);
+    }
   };
 
-  // Save Delhivery Form
-  const handleSaveDelhivery = (e) => {
-    e.preventDefault();
-    updateDelhiveryConfig(delhiveryForm);
-    triggerKapeeCelebration();
-    addToast({
-      type: 'success',
-      title: 'Delhivery Saved',
-      message: 'Delhivery integration settings updated successfully.'
-    });
+  // Test Selloship API (/authToken)
+  const handleTestSelloship = async () => {
+    setTestingSelloship(true);
+    try {
+      await saveDeliverySettings({
+        ...selloshipForm,
+        defaultWeightGrams: Number(selloshipForm.defaultWeightGrams) || 500,
+        defaultLengthCm: Number(selloshipForm.defaultLengthCm) || 15,
+        defaultBreadthCm: Number(selloshipForm.defaultBreadthCm) || 15,
+        defaultHeightCm: Number(selloshipForm.defaultHeightCm) || 10
+      });
+      const res = await testDeliveryConnection();
+      triggerKapeeCelebration();
+      addToast({
+        type: 'success',
+        title: 'Selloship Connected',
+        message: res.message || 'Successfully authenticated with Selloship 2.0.'
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Connection Failed',
+        message: err.message
+      });
+    } finally {
+      setTestingSelloship(false);
+    }
   };
 
   // Test Razorpay API
-  const handleTestRazorpay = () => {
+  const handleTestRazorpay = async () => {
     setTestingRazorpay(true);
-    setTimeout(() => {
-      setTestingRazorpay(false);
-      setRazorpayForm((prev) => ({ ...prev, status: 'Active' }));
-      updateRazorpayConfig({ status: 'Active' });
+    try {
+      const rules = Object.fromEntries(
+        ['codCharge', 'prepaidDiscount'].map((key) => [key, { ...paymentOptions[key], value: Number(paymentOptions[key].value) || 0 }])
+      );
+      await savePaymentSettings({
+        ...paymentOptions,
+        ...rules,
+        razorpayMode: razorpayForm.mode,
+        razorpayKeyId: razorpayForm.keyId,
+        razorpayKeySecret: razorpayForm.keySecret
+      });
+      const res = await testRazorpayConnection();
+      setRazorpayForm((prev) => ({ ...prev, status: res.status || 'Active' }));
       triggerKapeeCelebration();
       addToast({
         type: 'success',
         title: 'Razorpay Verified',
-        message: 'Key ID and Key Secret successfully authenticated.'
+        message: res.message || 'Key ID and Key Secret successfully authenticated.'
       });
-    }, 900);
+    } catch (err) {
+      setRazorpayForm((prev) => ({ ...prev, status: 'Error' }));
+      addToast({
+        type: 'error',
+        title: 'Razorpay Verification Failed',
+        message: err.message
+      });
+    } finally {
+      setTestingRazorpay(false);
+    }
   };
 
   // Save Razorpay Form
@@ -262,7 +379,13 @@ export const DeliveryPaymentsPage = () => {
     }
     updateRazorpayConfig(razorpayForm);
     try {
-      await savePaymentSettings({ ...paymentOptions, ...rules });
+      await savePaymentSettings({
+        ...paymentOptions,
+        ...rules,
+        razorpayMode: razorpayForm.mode,
+        razorpayKeyId: razorpayForm.keyId,
+        razorpayKeySecret: razorpayForm.keySecret
+      });
     } catch {
       return; // the store already showed the error
     }
@@ -283,17 +406,18 @@ export const DeliveryPaymentsPage = () => {
             Delivery & Payments
           </h1>
           <p className="text-xs sm:text-sm text-muted dark:text-stone-400 mt-1">
-            Simple API integration management for Delhivery logistics and Razorpay checkout.
+            Selloship 2.0 shipping integration and Razorpay checkout configuration.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={activeTab === 'delhivery' ? handleSaveDelhivery : handleSaveRazorpay}
-          className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-emerald-deep hover:bg-emerald-800 text-white text-xs font-bold shadow-md transition-all active:scale-95 shrink-0"
+          disabled={activeTab === 'selloship' && savingSelloship}
+          onClick={activeTab === 'selloship' ? handleSaveSelloship : handleSaveRazorpay}
+          className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-emerald-deep hover:bg-emerald-800 text-white text-xs font-bold shadow-md transition-all active:scale-95 shrink-0 disabled:opacity-60"
         >
           <Save className="w-4 h-4" />
-          <span>Save {activeTab === 'delhivery' ? 'Delhivery' : 'Razorpay'} Settings</span>
+          <span>{activeTab === 'selloship' ? (savingSelloship ? 'Saving...' : 'Save Selloship Settings') : 'Save Razorpay Settings'}</span>
         </button>
       </div>
 
@@ -301,16 +425,16 @@ export const DeliveryPaymentsPage = () => {
       <div className="flex border-b border-stone-200 dark:border-stone-800 gap-2">
         <button
           type="button"
-          onClick={() => setActiveTab('delhivery')}
+          onClick={() => setActiveTab('selloship')}
           className={`pb-3 px-5 text-sm font-semibold flex items-center gap-2 relative transition-colors ${
-            activeTab === 'delhivery'
+            activeTab === 'selloship'
               ? 'text-emerald-deep dark:text-emerald-400 font-bold'
               : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-300'
           }`}
         >
           <Truck className="w-4 h-4" />
-          <span>Delivery Partner</span>
-          {activeTab === 'delhivery' && (
+          <span>Delivery Partner (Selloship)</span>
+          {activeTab === 'selloship' && (
             <motion.div
               layoutId="providerTabPill"
               className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-deep dark:bg-emerald-400"
@@ -338,50 +462,540 @@ export const DeliveryPaymentsPage = () => {
         </button>
       </div>
 
-      {/* TAB 1: DELHIVERY LOGISTICS */}
-      {activeTab === 'delhivery' && (
-        <form onSubmit={handleSaveDelhivery} className="w-full">
+      {/* TAB 1: SELLOSHIP 2.0 LOGISTICS */}
+      {activeTab === 'selloship' && (
+        <form onSubmit={handleSaveSelloship} className="space-y-5 w-full">
           <div className={cardClass}>
             <ProviderHeader
               icon={Truck}
               tone="emerald"
-              title="Delhivery Direct"
-              hint="Automatic order shipping and tracking"
-              status={delhiveryForm.status}
-              testing={testingDelhivery}
-              onTest={handleTestDelhivery}
+              title="Selloship 2.0"
+              hint="Waybill generation, live tracking sync, manifest & reverse pickup"
+              status={selloshipForm.status || 'Not Connected'}
+              testing={testingSelloship}
+              onTest={handleTestSelloship}
               mode={
                 <ModeSwitch
-                  value={delhiveryForm.mode}
+                  value={selloshipForm.mode}
                   options={[{ value: 'Live', label: 'Live' }, { value: 'Sandbox', label: 'Sandbox' }]}
-                  onChange={(mode) => setDelhiveryForm({ ...delhiveryForm, mode })}
+                  onChange={(mode) => setSelloshipForm({ ...selloshipForm, mode })}
                 />
               }
               testIcon={Sparkles}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-5 border-t border-stone-100 dark:border-stone-800">
-              <Field label="Client / Account Name *">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700 text-xs">
+                <div>
+                  <p className="font-bold text-stone-800 dark:text-stone-200">Enable Selloship Shipping</p>
+                  <p className="text-[11px] text-stone-400 mt-0.5">
+                    Allow booking AWBs, syncing status, and generating manifests from Orders.
+                  </p>
+                </div>
+                <MiniSwitch
+                  checked={!!selloshipForm.enabled}
+                  onChange={(enabled) => setSelloshipForm({ ...selloshipForm, enabled })}
+                  label="Enable Selloship Shipping"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700 text-xs">
+                <div>
+                  <p className="font-bold text-stone-800 dark:text-stone-200">Auto-Book Waybill on New Orders</p>
+                  <p className="text-[11px] text-stone-400 mt-0.5">
+                    Automatically send new orders to Selloship (requires Pickup Address below).
+                  </p>
+                </div>
+                <MiniSwitch
+                  checked={!!selloshipForm.autoCreateWaybill}
+                  onChange={(autoCreateWaybill) => setSelloshipForm({ ...selloshipForm, autoCreateWaybill })}
+                  label="Auto-Book Waybill on New Orders"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2 border-t border-stone-100 dark:border-stone-800">
+              <Field label="API Base URL *">
                 <input
                   type="text"
-                  value={delhiveryForm.clientName}
-                  onChange={(e) => setDelhiveryForm({ ...delhiveryForm, clientName: e.target.value })}
-                  placeholder="e.g. KAPEE ENTERPRISE"
+                  value={selloshipForm.baseUrl}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, baseUrl: e.target.value })}
+                  placeholder="https://selloship.in/api/lock_actvs/channels"
+                  className={`${inputClass} font-mono`}
+                />
+              </Field>
+              <Field label="Default Service Type">
+                <div className="flex gap-2">
+                  {['Air', 'Surface'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setSelloshipForm({ ...selloshipForm, serviceType: st })}
+                      className={`flex-1 py-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                        selloshipForm.serviceType === st
+                          ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-deep dark:text-emerald-300'
+                          : 'border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label="Selloship Username *">
+                <input
+                  type="text"
+                  value={selloshipForm.username}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, username: e.target.value })}
+                  placeholder="Enter Selloship API username"
                   className={inputClass}
                 />
               </Field>
-              <Field label="API Token *">
+              <Field label="Selloship Password *">
                 <KeyField
-                  value={delhiveryForm.apiToken}
-                  onChange={(apiToken) => setDelhiveryForm({ ...delhiveryForm, apiToken })}
-                  placeholder="e.g. delh_live_9f8a32b91c8a331f"
+                  value={selloshipForm.password}
+                  onChange={(password) => setSelloshipForm({ ...selloshipForm, password })}
+                  placeholder="Enter Selloship API password"
                   secret
-                  shown={showDelhiveryToken}
-                  onToggleShown={() => setShowDelhiveryToken(!showDelhiveryToken)}
-                  onCopy={() => handleCopy(delhiveryForm.apiToken, 'Delhivery API Token')}
+                  shown={showSelloshipPassword}
+                  onToggleShown={() => setShowSelloshipPassword(!showSelloshipPassword)}
+                  onCopy={() => handleCopy(selloshipForm.password, 'Selloship Password')}
                 />
               </Field>
             </div>
+
+            {selloshipForm.lastError && (
+              <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                Last connection error: {selloshipForm.lastError}
+              </p>
+            )}
+          </div>
+
+          {/* Default Package Dimensions & Courier Preference */}
+          <div className={cardClass}>
+            <div>
+              <h3 className="font-bold text-sm text-stone-900 dark:text-stone-100">Default Shipment Package</h3>
+              <p className="text-[11px] text-stone-400 mt-0.5">
+                Used automatically when booking a waybill from Orders (can be overridden per order).
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+              <Field label="Weight (grams)">
+                <input
+                  type="number"
+                  min={1}
+                  value={selloshipForm.defaultWeightGrams}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, defaultWeightGrams: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Length (cm)">
+                <input
+                  type="number"
+                  min={1}
+                  value={selloshipForm.defaultLengthCm}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, defaultLengthCm: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Breadth (cm)">
+                <input
+                  type="number"
+                  min={1}
+                  value={selloshipForm.defaultBreadthCm}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, defaultBreadthCm: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Height (cm)">
+                <input
+                  type="number"
+                  min={1}
+                  value={selloshipForm.defaultHeightCm}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, defaultHeightCm: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <Field label="Preferred Courier Name (optional)">
+                <input
+                  type="text"
+                  value={selloshipForm.defaultCourierName}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, defaultCourierName: e.target.value })}
+                  placeholder="Leave blank for auto-allocation"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Preferred Courier ID (optional)">
+                <input
+                  type="text"
+                  value={selloshipForm.defaultCourierId}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, defaultCourierId: e.target.value })}
+                  placeholder="Leave blank for auto-allocation"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </div>
+
+          {/* Pickup & Return Warehouse Address */}
+          <div className={cardClass}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm text-stone-900 dark:text-stone-100">Warehouse Pickup & Return Address</h3>
+                <p className="text-[11px] text-stone-400 mt-0.5">
+                  Required by Selloship when generating waybills and reverse pickups.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-stone-600 dark:text-stone-300 cursor-pointer">
+                <MiniSwitch
+                  checked={!!selloshipForm.returnSameAsPickup}
+                  onChange={(v) => setSelloshipForm({ ...selloshipForm, returnSameAsPickup: v })}
+                  label="Return address same as pickup"
+                />
+                <span>Return same as pickup</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <Field label="Contact / Warehouse Name *">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.name}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, name: e.target.value }
+                    })
+                  }
+                  placeholder="Kapee Enterprise"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Phone *">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.phone}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, phone: e.target.value }
+                    })
+                  }
+                  placeholder="9876543210"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Email">
+                <input
+                  type="email"
+                  value={selloshipForm.pickupAddress.email}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, email: e.target.value }
+                    })
+                  }
+                  placeholder="dispatch@kapee.in"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Address Line 1 *">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.address1}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, address1: e.target.value }
+                    })
+                  }
+                  placeholder="Plot No, Industrial Estate / Street"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Address Line 2">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.address2}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, address2: e.target.value }
+                    })
+                  }
+                  placeholder="Landmark / Area"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Pincode *">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.pincode}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, pincode: e.target.value }
+                    })
+                  }
+                  placeholder="395009"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="City *">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.city}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, city: e.target.value }
+                    })
+                  }
+                  placeholder="Surat"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="State *">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddress.state}
+                  onChange={(e) =>
+                    setSelloshipForm({
+                      ...selloshipForm,
+                      pickupAddress: { ...selloshipForm.pickupAddress, state: e.target.value }
+                    })
+                  }
+                  placeholder="Gujarat"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Pickup Address ID (optional)">
+                <input
+                  type="text"
+                  value={selloshipForm.pickupAddressId}
+                  onChange={(e) => setSelloshipForm({ ...selloshipForm, pickupAddressId: e.target.value })}
+                  placeholder="Optional Selloship ID"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </div>
+
+          {/* Outgoing Webhook URL */}
+          <div className={cardClass}>
+            <div>
+              <h3 className="font-bold text-sm text-stone-900 dark:text-stone-100">Order Status Webhook</h3>
+              <p className="text-[11px] text-stone-400 mt-0.5">
+                Share this public HTTPS endpoint with Selloship so order statuses (In Transit, Delivered, RTO) update automatically.
+              </p>
+            </div>
+            <div className="text-xs">
+              <KeyField
+                value={webhookEndpoint}
+                onChange={() => {}}
+                placeholder=""
+                onCopy={() => handleCopy(webhookEndpoint, 'Selloship Webhook URL')}
+              />
+            </div>
+          </div>
+
+          {/* Selloship API Logs (Last 15 Days) */}
+          <div className={cardClass}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm text-stone-900 dark:text-stone-100">Selloship API Logs (Last 15 Days)</h3>
+                <p className="text-[11px] text-stone-400 mt-0.5">
+                  Every waybill booking, tracking sync, manifest, cancel, test connection and webhook response is kept for 15 days.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <input
+                  type="text"
+                  value={logOrderSearch}
+                  onChange={(e) => setLogOrderSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      loadSelloshipLogs(logStatusFilter, e.target.value);
+                    }
+                  }}
+                  placeholder="Order # (e.g. KAP-274678)"
+                  className="px-3 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-xs w-44 focus:outline-none focus:border-emerald-500"
+                />
+                <select
+                  value={logStatusFilter}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setLogStatusFilter(val);
+                    loadSelloshipLogs(val, logOrderSearch);
+                  }}
+                  className="px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-xs focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="SUCCESS">SUCCESS</option>
+                  <option value="FAILED">FAILED</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => loadSelloshipLogs(logStatusFilter, logOrderSearch)}
+                  disabled={logsLoading}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-emerald-500 text-xs font-semibold"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+
+            {selloshipLogs.length === 0 ? (
+              <p className="text-xs text-stone-400 py-4 text-center">
+                {logsLoading ? 'Loading Selloship logs...' : 'No Selloship API logs recorded in the last 15 days yet.'}
+              </p>
+            ) : (
+              <div className="overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-xl">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-stone-50 dark:bg-stone-800/70 text-[10px] uppercase text-stone-500 font-bold border-b border-stone-200 dark:border-stone-800">
+                    <tr>
+                      <th className="px-3 py-2.5">Time (IST)</th>
+                      <th className="px-3 py-2.5">Order / AWB</th>
+                      <th className="px-3 py-2.5">Action</th>
+                      <th className="px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Error / Message</th>
+                      <th className="px-3 py-2.5 text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                    {selloshipLogs.map((log) => {
+                      const isExpanded = expandedLogId === log.id;
+                      const badgeClass =
+                        log.status === 'SUCCESS'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300';
+                      return (
+                        <React.Fragment key={log.id}>
+                          <tr className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
+                            <td className="px-3 py-2.5 whitespace-nowrap text-stone-500">
+                              {istDateTime(log.createdAt)}
+                              {log.durationMs ? <span className="block text-[10px] text-stone-400">{log.durationMs} ms</span> : null}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap font-mono">
+                              <span className="font-semibold text-stone-800 dark:text-stone-200">{log.orderNumber || '—'}</span>
+                              {log.awb && <span className="block text-[10px] text-stone-400">{log.awb}</span>}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap">
+                              <span className="font-semibold text-stone-700 dark:text-stone-200">{log.action}</span>
+                              <span className="block text-[10px] font-mono text-stone-400">
+                                {log.method} {log.endpoint}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}`}>
+                                {log.status}{log.httpStatus ? ` (${log.httpStatus})` : ''}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 max-w-xs truncate text-stone-600 dark:text-stone-300" title={log.errorMessage || ''}>
+                              {log.errorMessage || 'OK'}
+                            </td>
+                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                                className="text-[11px] font-semibold text-emerald-deep dark:text-emerald-400 hover:underline"
+                              >
+                                {isExpanded ? 'Hide' : 'View'}
+                              </button>
+                            </td>
+                          </tr>
+                          {isExpanded && (() => {
+                            const baseClean = (selloshipForm.baseUrl || 'https://selloship.in/api/lock_actvs/channels').replace(/\/$/, '');
+                            const resolvedUrl =
+                              log.fullUrl && String(log.fullUrl).startsWith('http')
+                                ? log.fullUrl
+                                : `${baseClean}${log.endpoint || ''}`;
+                            const fallbackCurl = [
+                              `curl --location --request ${log.method || 'POST'} '${resolvedUrl}'`,
+                              ...Object.entries(log.requestHeaders || { 'Content-Type': 'application/json' }).map(
+                                ([k, v]) => `--header '${k}: ${v}'`
+                              ),
+                              ...(log.requestPayload != null
+                                ? [`--data-raw '${JSON.stringify(log.requestPayload, null, 2).replace(/'/g, "'\"'\"'")}'`]
+                                : [])
+                            ].join(' \\\n');
+                            const resolvedCurl = log.curlCommand || fallbackCurl;
+                            return (
+                            <tr className="bg-stone-50/80 dark:bg-stone-900/80">
+                              <td colSpan={6} className="p-3.5 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                  <div className="min-w-0">
+                                    <span className="font-bold text-stone-500 uppercase text-[10px] mr-2">API URL:</span>
+                                    <span className="font-mono text-stone-800 dark:text-stone-200 break-all">
+                                      {log.method} {resolvedUrl}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(resolvedCurl, 'cURL command')}
+                                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-200 hover:border-emerald-500 font-semibold text-[11px] shrink-0"
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                    <span>Copy cURL</span>
+                                  </button>
+                                </div>
+
+                                <div>
+                                  <p className="font-bold text-stone-500 uppercase text-[10px] mb-1">cURL Command</p>
+                                  <pre className="p-2.5 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 overflow-x-auto max-h-44 font-mono text-[10px] whitespace-pre-wrap break-all">
+                                    {resolvedCurl}
+                                  </pre>
+                                </div>
+
+                                {(Object.keys(log.requestHeaders || {}).length > 0 || Object.keys(log.queryParams || {}).length > 0) && (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                                    <div>
+                                      <p className="font-bold text-stone-500 uppercase text-[10px] mb-1">Headers</p>
+                                      <pre className="p-2.5 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 overflow-x-auto max-h-32 font-mono text-[10px]">
+                                        {JSON.stringify(log.requestHeaders || {}, null, 2)}
+                                      </pre>
+                                    </div>
+                                    <div>
+                                      <p className="font-bold text-stone-500 uppercase text-[10px] mb-1">Query Params</p>
+                                      <pre className="p-2.5 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 overflow-x-auto max-h-32 font-mono text-[10px]">
+                                        {JSON.stringify(log.queryParams || {}, null, 2)}
+                                      </pre>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                                  <div>
+                                    <p className="font-bold text-stone-500 uppercase text-[10px] mb-1">Request Body</p>
+                                    <pre className="p-2.5 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 overflow-x-auto max-h-48 font-mono text-[10px]">
+                                      {JSON.stringify(log.requestPayload ?? null, null, 2)}
+                                    </pre>
+                                  </div>
+                                  <div>
+                                    <p className="font-bold text-stone-500 uppercase text-[10px] mb-1">Selloship Response</p>
+                                    <pre className="p-2.5 rounded-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 overflow-x-auto max-h-48 font-mono text-[10px]">
+                                      {typeof log.responseBody === 'string'
+                                        ? log.responseBody
+                                        : JSON.stringify(log.responseBody ?? (log.errorMessage || null), null, 2)}
+                                    </pre>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                            );
+                          })()}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </form>
       )}

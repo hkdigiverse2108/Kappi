@@ -17,6 +17,7 @@ from app.models.contact import setup_enquiry_indexes
 from app.models.newsletter import setup_subscriber_indexes
 from app.models.order import setup_order_indexes
 from app.models.order_category import setup_order_category_indexes
+from app.models.selloship_log import setup_selloship_log_indexes
 from app.models.cart_tracking import setup_cart_tracking_indexes
 from app.services.order_category import ensure_default_order_category
 from app.services.admin_auth import ensure_first_admin
@@ -42,7 +43,9 @@ from app.controllers.newsletter import router as newsletter_router
 from app.controllers.our_story import router as our_story_router
 from app.controllers.footer import router as footer_router
 from app.controllers.announcement import router as announcement_router
+from app.controllers.delivery_settings import router as delivery_settings_router
 from app.controllers.payment_settings import router as payment_settings_router
+from app.controllers.webhooks import router as webhooks_router
 from app.controllers.faq import router as faq_router
 from app.controllers.policy import router as policy_router
 from app.controllers.order import router as order_router
@@ -68,6 +71,7 @@ async def lifespan(app: FastAPI):
     await setup_subscriber_indexes(db.db)
     await setup_order_indexes(db.db)
     await setup_order_category_indexes(db.db)
+    await setup_selloship_log_indexes(db.db)
     await setup_cart_tracking_indexes(db.db)
     await ensure_default_order_category(db.db)
     await ensure_first_admin(db.db)
@@ -115,7 +119,9 @@ app.include_router(newsletter_router)
 app.include_router(our_story_router)
 app.include_router(footer_router)
 app.include_router(announcement_router)
+app.include_router(delivery_settings_router)
 app.include_router(payment_settings_router)
+app.include_router(webhooks_router)
 app.include_router(faq_router)
 app.include_router(policy_router)
 app.include_router(order_router)

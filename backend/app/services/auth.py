@@ -59,8 +59,56 @@ async def register(db, data: dict) -> dict:
         await user_repo.create_user(db, user)
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
-    # No session yet: the customer signs in (password + email OTP) after registering
-    return {"message": "Account created. Please sign in to continue."}
+    return await user_repo.get_user(db, user["id"])
+
+
+async def ensure_checkout_user(db, customer: dict, shipping_address: dict) -> dict | None:
+    """Finds an existing customer by email/phone or creates one during guest checkout so they can auto-sign in."""
+    email = (customer.get("email") or "").strip().lower()
+    digits = phone_digits(customer.get("phone") or "")
+
+    existing = None
+    if email:
+        existing = await user_repo.get_user_by_email(db, email)
+    if not existing and len(digits) == 10:
+        existing = await user_repo.get_user_by_phone_digits(db, digits)
+    if existing:
+        return existing
+
+    if not email:
+        return None
+
+    now = _now()
+    addr_doc = {
+        "id": f"addr-{uuid.uuid4().hex[:10]}",
+        "type": "Home",
+        "name": (customer.get("name") or "Customer").strip(),
+        "phone": (customer.get("phone") or "").strip(),
+        "addressLine1": (shipping_address.get("line1") or "").strip(),
+        "city": (shipping_address.get("city") or "").strip(),
+        "state": (shipping_address.get("state") or "").strip(),
+        "pincode": (shipping_address.get("pincode") or "").strip(),
+        "isDefault": True,
+    }
+    user = {
+        "id": f"usr-{uuid.uuid4().hex[:12]}",
+        "name": (customer.get("name") or "Customer").strip(),
+        "email": email,
+        "phone": (customer.get("phone") or "").strip(),
+        "phoneDigits": digits,
+        "passwordHash": hash_password(secrets.token_urlsafe(24)),
+        "dob": "",
+        "gender": "",
+        "avatar": "",
+        "addresses": [addr_doc] if addr_doc["addressLine1"] else [],
+        "memberSince": now.strftime("%B %Y"),
+        "createdAt": now,
+    }
+    try:
+        await user_repo.create_user(db, user)
+        return await user_repo.get_user(db, user["id"])
+    except DuplicateKeyError:
+        return await user_repo.get_user_by_email(db, email)
 
 
 async def login(db, email: str, password: str) -> dict:

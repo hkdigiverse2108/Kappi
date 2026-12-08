@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # Read from SMTP_PASSWORD, or SMTP_PASS as written in .env
     SMTP_PASSWORD: str = Field(default="", validation_alias=AliasChoices("SMTP_PASSWORD", "SMTP_PASS"))
 
+    # Selloship 2.0 Delivery Partner (optional env defaults; can also be configured in Admin > Delivery & Payments)
+    SELLOSHIP_BASE_URL: str = "https://selloship.in/api/lock_actvs/channels"
+    SELLOSHIP_USERNAME: str = ""
+    SELLOSHIP_PASSWORD: str = ""
+    SELLOSHIP_WEBHOOK_SECRET: str = ""
+
     # .env lives in the project root (Kapee_UI/.env), shared with the frontend
     model_config = SettingsConfigDict(env_file=ROOT_DIR / ".env", extra="ignore")
 

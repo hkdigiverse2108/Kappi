@@ -17,8 +17,18 @@ import { Logo } from '../components/common/Logo';
 import { useCartStore } from '../store/useCartStore';
 import { useUserStore } from '../store/useUserStore';
 import { CouponField } from '../components/cart/CouponField';
-import { placeOrder } from '../api/orderApi';
+import { placeOrder, createRazorpayOrder, verifyRazorpayOrder } from '../api/orderApi';
 import { useAdminStore } from '../admin/store/adminStore';
+
+const loadRazorpayScript = () =>
+  new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 
 export const Checkout = () => {
   const navigate = useNavigate();
@@ -36,7 +46,7 @@ export const Checkout = () => {
     clearCart
   } = useCartStore();
 
-  const { user, isLoggedIn, loadMyOrders, addAddress, updateAddress, setDefaultAddress } = useUserStore();
+  const { user, isLoggedIn, loadSession, loadMyOrders, addAddress, updateAddress, setDefaultAddress } = useUserStore();
 
   // Steps: 1: Shipping Address, 2: Payment
   const [currentStep, setCurrentStep] = useState(1);
@@ -224,24 +234,21 @@ export const Checkout = () => {
     setIsProcessing(true);
     setOrderError('');
 
-    try {
-      // The backend works out prices and the total again from the products and the coupon
-      const order = await placeOrder({
-        customer: { name: `${firstName} ${lastName}`.trim(), phone: phone.trim(), email: email.trim() },
-        shippingAddress: { line1: addressLine, city, state, pincode: pincode.trim(), country: 'India' },
-        items: items.map((i) => ({
-          productId: i.productId,
-          variantId: i.variantId || null,
-          quantity: i.quantity,
-          isFreeGift: !!i.isFreeGift
-        })),
-        paymentMethod: selectedPayment,
-        couponCode: coupon?.code || null,
-        notes: orderNote || ''
-      });
+    const orderPayload = {
+      customer: { name: `${firstName} ${lastName}`.trim(), phone: phone.trim(), email: email.trim() },
+      shippingAddress: { line1: addressLine, city, state, pincode: pincode.trim(), country: 'India' },
+      items: items.map((i) => ({
+        productId: i.productId,
+        variantId: i.variantId || null,
+        quantity: i.quantity,
+        isFreeGift: !!i.isFreeGift
+      })),
+      paymentMethod: selectedPayment,
+      couponCode: coupon?.code || null,
+      notes: orderNote || ''
+    };
 
-      // A problem saving the address must not stop the order, which is already placed
-      // Ticked "save" = this address (with any edits) becomes the profile's default address
+    const finishOrder = async (order) => {
       if (canSaveAddress && saveAddress) {
         try {
           if (!matchingAddress) {
@@ -256,10 +263,64 @@ export const Checkout = () => {
           console.error('Could not save the address:', err);
         }
       }
-
       clearCart();
+      await loadSession();
       loadMyOrders();
       navigate(`/order-success?orderId=${order.orderNumber}`);
+    };
+
+    try {
+      if (selectedPayment === 'razorpay') {
+        const loaded = await loadRazorpayScript();
+        if (!loaded || !window.Razorpay) {
+          throw new Error('Could not load Razorpay checkout. Please check your internet connection and try again.');
+        }
+        const rzpOrder = await createRazorpayOrder(orderPayload);
+        const options = {
+          key: rzpOrder.keyId,
+          amount: rzpOrder.amount,
+          currency: rzpOrder.currency || 'INR',
+          name: 'KAPEE Enterprise',
+          description: 'Order Payment',
+          order_id: rzpOrder.razorpayOrderId,
+          prefill: {
+            name: rzpOrder.customer?.name || orderPayload.customer.name,
+            email: rzpOrder.customer?.email || orderPayload.customer.email,
+            contact: rzpOrder.customer?.phone || orderPayload.customer.phone
+          },
+          theme: { color: '#0A5C55' },
+          handler: async (response) => {
+            try {
+              const verifiedOrder = await verifyRazorpayOrder({
+                ...orderPayload,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature
+              });
+              await finishOrder(verifiedOrder);
+            } catch (err) {
+              setOrderError(err.message || 'Payment verification failed.');
+              setIsProcessing(false);
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              setIsProcessing(false);
+            }
+          }
+        };
+        const rzp = new window.Razorpay(options);
+        rzp.on('payment.failed', (resp) => {
+          setOrderError(resp?.error?.description || 'Payment failed. Please try again.');
+          setIsProcessing(false);
+        });
+        rzp.open();
+        return;
+      }
+
+      // Cash on Delivery (COD): backend works out prices and total
+      const order = await placeOrder(orderPayload);
+      await finishOrder(order);
     } catch (err) {
       setOrderError(err.message);
       setIsProcessing(false);
@@ -372,9 +433,13 @@ export const Checkout = () => {
                     <label className="block font-bold text-ink mb-1">Mobile Number (for delivery OTP) *</label>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]{10}"
+                      maxLength={10}
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="10-digit mobile number"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
                     />
                   </div>

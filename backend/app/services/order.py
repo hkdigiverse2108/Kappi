@@ -15,6 +15,10 @@ from app.services.cart_offers import get_cart_offers
 from app.services.contact import get_contact_page
 from app.models.order_category import DEFAULT_ORDER_CATEGORY_ID
 from app.services import stock as stock_service
+from app.services import auth as auth_service
+from app.services import delivery_settings as delivery_settings_service
+from app.services import razorpay as razorpay_service
+from app.services import selloship as selloship_service
 from app.services.order_category import check_category
 from app.services.stock import NOT_SHIPPED_STATUSES, STOCK_RETURNED_STATUSES, pieces_of
 from app.services.payment_settings import enabled_payment_methods, get_payment_settings, payment_adjustments
@@ -155,16 +159,33 @@ async def _send_confirmation(order: dict, confirmed: bool = False, contact: dict
         logger.error(f"Order email ({subject}) was not sent")
 
 
-async def place_order(db, data: dict, user: dict | None, background_tasks: BackgroundTasks, site: str | None = None) -> dict:
-    """Order placed from the website checkout. Prices and the total are worked out here, not taken from the browser."""
+async def _maybe_auto_ship(db, order: dict) -> dict:
+    """Automatically books a Selloship waybill when enabled + autoCreateWaybill + pickup address are ready."""
+    try:
+        ds = await delivery_settings_service.get_delivery_settings(db)
+        if not ds.get("enabled") or not ds.get("autoCreateWaybill"):
+            return order
+        pickup = ds.get("pickupAddress") or {}
+        if not (pickup.get("phone") and pickup.get("address1") and pickup.get("pincode")):
+            return order
+        return await ship_order_with_selloship(db, order["id"], action="Auto-Book Waybill")
+    except HTTPException as exc:
+        logger.warning("Auto-ship skipped for order %s: %s", order.get("orderNumber"), exc.detail)
+        await order_repo.update_order(db, order["id"], {"fulfillment.autoShipError": str(exc.detail)})
+        return await order_repo.get_order(db, order["id"]) or order
+    except Exception as exc:
+        logger.warning("Auto-ship error for order %s: %s", order.get("orderNumber"), exc)
+        return order
+
+
+async def _prepare_checkout(db, data: dict, user: dict | None, site: str | None = None, *, payment_override: dict | None = None) -> tuple[dict, str | None, dict]:
     payment_settings = await get_payment_settings(db)
     if data["paymentMethod"] not in enabled_payment_methods(payment_settings):
         raise HTTPException(status_code=400, detail="This payment option is not available right now. Please choose another one.")
-    items =await _priced_items(db, [i for i in data["items"] if not i["isFreeGift"]])
+    items = await _priced_items(db, [i for i in data["items"] if not i["isFreeGift"]])
     if not items:
         raise HTTPException(status_code=400, detail="Your cart is empty")
 
-    # Rewards and fees set in Admin > Offers > Cart Rewards
     offers = await get_cart_offers(db)
     subtotal = sum(i["price"] * i["quantity"] for i in items)
     gift = offers["freeGift"]
@@ -181,18 +202,23 @@ async def place_order(db, data: dict, user: dict | None, background_tasks: Backg
     coupon_code, coupon_discount = await _coupon_discount(db, data.get("couponCode"), items, subtotal, shipping_fee)
     extra = offers["extraDiscount"]
     tier_discount = _round(subtotal * extra["percent"] / 100) if extra["enabled"] and subtotal >= extra["threshold"] else 0
-    # COD charge / prepaid discount from Admin > Delivery & Payments, on the cart after the other discounts
     cod_charge, prepaid_discount = payment_adjustments(
         payment_settings, data["paymentMethod"], max(0, subtotal - coupon_discount - tier_discount)
     )
     total = max(0, subtotal - coupon_discount - tier_discount - prepaid_discount + shipping_fee + cod_charge)
 
     now = _now()
+    payment_doc = payment_override or {
+        "method": PAYMENT_LABELS[data["paymentMethod"]],
+        "status": "Pending",
+        "transactionId": None,
+        "paidAt": None,
+    }
+    initial_status = "Confirmed" if payment_doc.get("status") == "Paid" else "Pending"
     order = {
         "id": f"ord-{uuid.uuid4().hex[:12]}",
         "orderNumber": "",
         "source": "Website",
-        # Every website order goes in the default "Website" category
         "categoryId": DEFAULT_ORDER_CATEGORY_ID,
         "userId": user["id"] if user else None,
         "customer": data["customer"],
@@ -210,32 +236,79 @@ async def place_order(db, data: dict, user: dict | None, background_tasks: Backg
             "tax": _gst_included(total),
             "total": total,
         },
-        # No payment gateway is connected yet, so every website order starts unpaid
-        "payment": {"method": PAYMENT_LABELS[data["paymentMethod"]], "status": "Pending", "transactionId": None, "paidAt": None},
+        "payment": payment_doc,
         "fulfillment": {"courier": "", "awb": "", "trackingUrl": "", "shippedAt": None, "deliveredAt": None},
-        "status": "Pending",
-        "statusHistory": [{"status": "Pending", "at": now}],
-        # What the customer typed in the cart's order note; admin notes are kept apart in "notes"
+        "status": initial_status,
+        "statusHistory": [{"status": initial_status, "at": now}],
         "customerNote": data.get("notes", "").strip(),
         "notes": "",
-        # Unread in the admin bell until an admin opens it or marks it as read
         "adminRead": False,
-        # Website the order was placed on; its emails link back to it
         "siteUrl": site,
-        # Stock was taken for this order (orders from before stock tracking never give any back)
         "stockDeducted": True,
         "createdAt": now,
     }
-    await stock_service.reserve(db, items)
+    return order, coupon_code, payment_settings
+
+
+async def _finalize_checkout_order(db, order: dict, coupon_code: str | None, background_tasks: BackgroundTasks, confirmed: bool = False) -> dict:
+    if not order.get("userId"):
+        ensured = await auth_service.ensure_checkout_user(db, order["customer"], order["shippingAddress"])
+        if ensured:
+            order["userId"] = ensured["id"]
+    await stock_service.reserve(db, order["items"])
     try:
         order = await _save_new_order(db, order)
     except Exception:
-        await stock_service.release(db, items)
+        await stock_service.release(db, order["items"])
         raise
     if coupon_code:
         await coupon_repo.increment_coupon_use(db, coupon_code)
-    background_tasks.add_task(_send_confirmation, order, False, await _contact_details(db))
+    order = await _maybe_auto_ship(db, order)
+    background_tasks.add_task(_send_confirmation, order, confirmed, await _contact_details(db))
     return order
+
+
+async def place_order(db, data: dict, user: dict | None, background_tasks: BackgroundTasks, site: str | None = None) -> dict:
+    """Order placed from the website checkout. Prices and the total are worked out here, not taken from the browser."""
+    order, coupon_code, _ = await _prepare_checkout(db, data, user, site)
+    return await _finalize_checkout_order(db, order, coupon_code, background_tasks, confirmed=False)
+
+
+async def create_razorpay_checkout(db, data: dict, user: dict | None) -> dict:
+    """Creates a Razorpay order for the computed checkout total before opening Razorpay modal."""
+    data = {**data, "paymentMethod": "razorpay"}
+    order, _, payment_settings = await _prepare_checkout(db, data, user, None)
+    receipt = f"kap_{uuid.uuid4().hex[:12]}"
+    rzp = await razorpay_service.create_razorpay_order(payment_settings, order["pricing"]["total"], receipt)
+    return {
+        **rzp,
+        "customer": order["customer"],
+    }
+
+
+async def verify_razorpay_checkout(db, data: dict, user: dict | None, background_tasks: BackgroundTasks, site: str | None = None) -> dict:
+    """Verifies Razorpay signature and saves the paid order."""
+    payment_settings = await get_payment_settings(db)
+    secret = (payment_settings.get("razorpayKeySecret") or "").strip()
+    if not razorpay_service.verify_razorpay_signature(
+        data["razorpayOrderId"],
+        data["razorpayPaymentId"],
+        data["razorpaySignature"],
+        secret,
+    ):
+        raise HTTPException(status_code=400, detail="Payment signature verification failed. Please contact support if amount was deducted.")
+
+    now = _now()
+    checkout_data = {**data, "paymentMethod": "razorpay"}
+    payment_doc = {
+        "method": PAYMENT_LABELS["razorpay"],
+        "status": "Paid",
+        "transactionId": data["razorpayPaymentId"],
+        "razorpayOrderId": data["razorpayOrderId"],
+        "paidAt": now,
+    }
+    order, coupon_code, _ = await _prepare_checkout(db, checkout_data, user, site, payment_override=payment_doc)
+    return await _finalize_checkout_order(db, order, coupon_code, background_tasks, confirmed=True)
 
 
 async def create_manual_order(db, data: dict, background_tasks: BackgroundTasks, site: str | None = None) -> dict:
@@ -288,6 +361,7 @@ async def create_manual_order(db, data: dict, background_tasks: BackgroundTasks,
     order = await _save_new_order(db, order)
     # The admin sells what is physically there, so a short stock does not block the order (it stops at 0)
     await stock_service.take(db, items)
+    order = await _maybe_auto_ship(db, order)
     # Booked by the admin = already confirmed
     background_tasks.add_task(_send_confirmation, order, True, await _contact_details(db))
     return order
@@ -323,7 +397,19 @@ async def track_order(db, order_number: str) -> dict:
             for k in ("subtotal", "couponCode", "couponDiscount", "tierDiscount", "prepaidDiscount", "shippingFee", "codCharge", "total")
         },
         "payment": {"method": order["payment"]["method"]},
-        "fulfillment": {k: order["fulfillment"].get(k) for k in ("courier", "awb", "trackingUrl", "shippedAt", "deliveredAt")},
+        "fulfillment": {
+            k: order["fulfillment"].get(k)
+            for k in (
+                "courier",
+                "awb",
+                "trackingUrl",
+                "lastCarrierStatus",
+                "lastLocation",
+                "lastSyncedAt",
+                "shippedAt",
+                "deliveredAt",
+            )
+        },
     }
 
 
@@ -331,6 +417,30 @@ async def mark_orders_read(db, order_ids: list[str] | None, read: bool) -> dict:
     """Read / unread in the admin notifications; no ids = every order."""
     count = await order_repo.set_orders_read(db, order_ids, read)
     return {"updated": count}
+
+
+async def _apply_status_transition(db, order: dict, status: str, now: str, *, allow_cod_paid: bool = True) -> dict:
+    """Builds MongoDB $set changes for an order status change (history, stock, timestamps, COD payment)."""
+    changes: dict = {}
+    if not status or status == order["status"]:
+        return changes
+
+    changes["status"] = status
+    changes["statusHistory"] = order.get("statusHistory", []) + [{"status": status, "at": now}]
+    if order.get("stockDeducted"):
+        was_returned = order["status"] in STOCK_RETURNED_STATUSES
+        if status in STOCK_RETURNED_STATUSES and not was_returned:
+            await stock_service.release(db, order["items"])
+        elif was_returned and status not in STOCK_RETURNED_STATUSES:
+            await stock_service.take(db, order["items"])
+    if status == "Shipped" and not order["fulfillment"].get("shippedAt"):
+        changes["fulfillment.shippedAt"] = now
+    if status == "Delivered":
+        changes["fulfillment.deliveredAt"] = now
+        if allow_cod_paid and order["payment"]["status"] == "Pending":
+            changes["payment.status"] = "Paid"
+            changes["payment.paidAt"] = now
+    return changes
 
 
 async def update_order(db, order_id: str, data: dict, background_tasks: BackgroundTasks, site: str | None = None) -> dict:
@@ -353,24 +463,15 @@ async def update_order(db, order_id: str, data: dict, background_tasks: Backgrou
             changes["payment.paidAt"] = now
 
     status = data.get("status")
-    if status and status != order["status"]:
-        changes["status"] = status
-        changes["statusHistory"] = order.get("statusHistory", []) + [{"status": status, "at": now}]
-        # Cancelled / returned orders give their stock back; bringing one back to life takes it again
-        if order.get("stockDeducted"):
-            was_returned = order["status"] in STOCK_RETURNED_STATUSES
-            if status in STOCK_RETURNED_STATUSES and not was_returned:
-                await stock_service.release(db, order["items"])
-            elif was_returned and status not in STOCK_RETURNED_STATUSES:
-                await stock_service.take(db, order["items"])
-        if status == "Shipped" and not order["fulfillment"].get("shippedAt"):
-            changes["fulfillment.shippedAt"] = now
-        if status == "Delivered":
-            changes["fulfillment.deliveredAt"] = now
-            # Cash on delivery is collected when the parcel is handed over
-            if order["payment"]["status"] == "Pending" and not data.get("paymentStatus"):
-                changes["payment.status"] = "Paid"
-                changes["payment.paidAt"] = now
+    changes.update(
+        await _apply_status_transition(
+            db,
+            order,
+            status,
+            now,
+            allow_cod_paid=not data.get("paymentStatus"),
+        )
+    )
 
     if not changes:
         return order
@@ -382,6 +483,184 @@ async def update_order(db, order_id: str, data: dict, background_tasks: Backgrou
     if changes.get("status") == "Confirmed":
         background_tasks.add_task(_send_confirmation, updated, True, await _contact_details(db))
     return updated
+
+
+async def ship_order_with_selloship(db, order_id: str, overrides: dict | None = None, *, action: str = "Book Waybill") -> dict:
+    order = await order_repo.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")
+    if order["status"] in ("Cancelled", "Delivered"):
+        raise HTTPException(status_code=400, detail=f"Cannot book shipment for a {order['status']} order")
+    if order.get("fulfillment", {}).get("awb"):
+        raise HTTPException(status_code=400, detail=f"Order already has AWB {order['fulfillment']['awb']}")
+
+    delivery_settings = await delivery_settings_service.get_delivery_settings(db)
+    res = await selloship_service.create_waybill(delivery_settings, order, overrides, reverse=False, db=db, action=action)
+    now = _now()
+    changes = {
+        "fulfillment.courier": res["courierName"] or "Selloship",
+        "fulfillment.awb": res["waybill"],
+        "fulfillment.shippingLabel": res["shippingLabel"],
+        "fulfillment.routingCode": res["routingCode"],
+        "fulfillment.lastCarrierStatus": "MANIFESTED",
+        "fulfillment.lastSyncedAt": now,
+    }
+    if order["status"] in ("Pending", "Confirmed"):
+        changes.update(await _apply_status_transition(db, order, "Packed", now))
+    return await order_repo.update_order(db, order_id, changes)
+
+
+async def apply_selloship_tracking_update(
+    db,
+    *,
+    waybill: str,
+    carrier_status: str | None,
+    status_date: str | None = None,
+    current_location: str | None = None,
+) -> dict:
+    order = await order_repo.get_order_by_awb(db, waybill)
+    if not order:
+        return {"outcome": "ignored_unknown_awb", "waybill": waybill}
+
+    now = _now()
+    changes: dict = {"fulfillment.lastSyncedAt": now}
+    if carrier_status:
+        changes["fulfillment.lastCarrierStatus"] = str(carrier_status).strip()
+    if current_location:
+        changes["fulfillment.lastLocation"] = str(current_location).strip()
+    if status_date:
+        changes["fulfillment.lastCarrierStatusDate"] = str(status_date).strip()
+
+    mapped = selloship_service.map_selloship_status(carrier_status)
+    if mapped and mapped != order["status"]:
+        changes.update(await _apply_status_transition(db, order, mapped, now))
+
+    updated = await order_repo.update_order(db, order["id"], changes)
+    return {
+        "outcome": "updated" if "status" in changes else "synced",
+        "orderId": updated["id"],
+        "orderNumber": updated["orderNumber"],
+        "order": updated,
+    }
+
+
+async def sync_order_tracking(db, order_id: str) -> dict:
+    order = await order_repo.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")
+    awb = (order.get("fulfillment") or {}).get("awb")
+    if not awb:
+        raise HTTPException(status_code=400, detail="No AWB number is attached to this order")
+
+    delivery_settings = await delivery_settings_service.get_delivery_settings(db)
+    details = await selloship_service.get_waybill_details(
+        delivery_settings,
+        [awb],
+        db=db,
+        log_meta={"action": "Sync Tracking", "orderId": order["id"], "orderNumber": order["orderNumber"], "awb": awb},
+    )
+    if not details:
+        raise HTTPException(status_code=404, detail=f"No tracking details returned by Selloship for AWB {awb}")
+
+    info = details[0]
+    res = await apply_selloship_tracking_update(
+        db,
+        waybill=awb,
+        carrier_status=info.get("currentStatus"),
+        status_date=info.get("statusDate"),
+        current_location=info.get("current_location"),
+    )
+    return res.get("order") or await order_repo.get_order(db, order_id)
+
+
+async def cancel_order_shipment(db, order_id: str) -> dict:
+    order = await order_repo.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")
+    awb = (order.get("fulfillment") or {}).get("awb")
+    if not awb:
+        raise HTTPException(status_code=400, detail="No AWB number is attached to this order")
+    if order["status"] in ("Delivered", "RTO/Returned"):
+        raise HTTPException(status_code=400, detail=f"Cannot cancel AWB for a {order['status']} order")
+
+    delivery_settings = await delivery_settings_service.get_delivery_settings(db)
+    await selloship_service.cancel_waybill(
+        delivery_settings,
+        awb,
+        db=db,
+        log_meta={"action": "Cancel Waybill", "orderId": order["id"], "orderNumber": order["orderNumber"], "awb": awb},
+    )
+    now = _now()
+    changes = {
+        "fulfillment.cancelledAwb": awb,
+        "fulfillment.awb": "",
+        "fulfillment.shippingLabel": "",
+        "fulfillment.routingCode": "",
+        "fulfillment.lastCarrierStatus": "CANCELLED",
+        "fulfillment.lastSyncedAt": now,
+    }
+    return await order_repo.update_order(db, order_id, changes)
+
+
+async def create_reverse_pickup(db, order_id: str, overrides: dict | None = None) -> dict:
+    order = await order_repo.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")
+    if order["status"] not in ("Delivered", "RTO/Returned"):
+        raise HTTPException(status_code=400, detail="Reverse pickup can only be created for Delivered or RTO/Returned orders")
+
+    delivery_settings = await delivery_settings_service.get_delivery_settings(db)
+    res = await selloship_service.create_waybill(delivery_settings, order, overrides, reverse=True, db=db, action="Reverse Pickup")
+    now = _now()
+    changes = {
+        "fulfillment.reverseAwb": res["waybill"],
+        "fulfillment.reverseLabel": res["shippingLabel"],
+        "fulfillment.lastCarrierStatus": "RVP_CREATED",
+        "fulfillment.lastSyncedAt": now,
+    }
+    return await order_repo.update_order(db, order_id, changes)
+
+
+async def generate_manifest_for_orders(db, order_ids: list[str]) -> dict:
+    orders = []
+    for oid in order_ids:
+        o = await order_repo.get_order(db, oid)
+        if o and (o.get("fulfillment") or {}).get("awb"):
+            orders.append(o)
+    if not orders:
+        raise HTTPException(status_code=400, detail="None of the selected orders have an AWB number")
+
+    awbs = [o["fulfillment"]["awb"] for o in orders]
+    delivery_settings = await delivery_settings_service.get_delivery_settings(db)
+    res = await selloship_service.generate_manifest(
+        delivery_settings,
+        awbs,
+        db=db,
+        log_meta={
+            "action": "Generate Manifest",
+            "orderId": orders[0]["id"],
+            "orderNumber": orders[0]["orderNumber"],
+            "awb": ",".join(awbs),
+        },
+    )
+    manifest_num = res.get("manifestNumber")
+    manifest_url = res.get("manifestDownloadUrl") or ""
+
+    for o in orders:
+        await order_repo.update_order(
+            db,
+            o["id"],
+            {
+                "fulfillment.manifestNumber": manifest_num,
+                "fulfillment.manifestUrl": manifest_url,
+            },
+        )
+    return {
+        "manifestNumber": manifest_num,
+        "manifestDownloadUrl": manifest_url,
+        "awbNumbers": awbs,
+        "orderIds": [o["id"] for o in orders],
+    }
 
 
 async def delete_order(db, order_id: str):
