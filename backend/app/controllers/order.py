@@ -62,10 +62,15 @@ async def my_orders(user=Depends(get_current_user), db=Depends(get_database)):
     return await order_service.list_my_orders(db, user)
 
 
-# Website: Track Order page and the order success page
+@router.post("/{order_id}/cancel")
+async def customer_cancel_order(order_id: str, user=Depends(get_current_user), db=Depends(get_database)):
+    return await order_service.customer_cancel_order(db, order_id, user)
+
+
+# Website: Track Order page and the order success page (owner only)
 @router.get("/track/{order_number}")
-async def track_order(order_number: str, db=Depends(get_database)):
-    return await order_service.track_order(db, order_number)
+async def track_order(order_number: str, user=Depends(get_optional_user), db=Depends(get_database)):
+    return await order_service.track_order(db, order_number, user)
 
 
 # Admin: Orders page

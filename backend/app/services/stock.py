@@ -28,6 +28,21 @@ def _is_tracked(stock) -> bool:
     return isinstance(stock, (int, float)) and not isinstance(stock, bool)
 
 
+async def check_available(db, items: list[dict]):
+    """Checks that enough stock exists for every item without deducting it (used before Razorpay popup)."""
+    for product_id, units in _needs(items).items():
+        product = await product_repo.get_product(db, product_id)
+        if not product or not _is_tracked(product.get("stock")):
+            continue
+        left = int(product["stock"])
+        if left < units:
+            if left <= 0:
+                detail = f"'{product['title']}' is out of stock. Please remove it from your cart."
+            else:
+                detail = f"Only {left} piece(s) of '{product['title']}' are left in stock. Please reduce the quantity."
+            raise HTTPException(status_code=400, detail=detail)
+
+
 async def reserve(db, items: list[dict]):
     """Takes the units of a customer's order off the stock. 400 (and nothing taken) when a product is short."""
     taken: list[tuple[str, int]] = []

@@ -128,7 +128,14 @@ def _extract_error(payload: Any, fallback: str) -> str:
     return fallback
 
 
-async def authenticate(settings: dict, force_refresh: bool = False, *, db=None, log_on_call: bool = False) -> str:
+async def authenticate(
+    settings: dict,
+    force_refresh: bool = False,
+    *,
+    db=None,
+    log_on_call: bool = False,
+    log_meta: dict | None = None,
+) -> str:
     base_url, username, password = _require_credentials(settings)
     cache_key = (base_url, username)
     if not force_refresh:
@@ -140,6 +147,8 @@ async def authenticate(settings: dict, force_refresh: bool = False, *, db=None, 
     req_headers = {"Content-Type": "application/json"}
     masked_req = {"username": username, "password": "***"}
     curl_cmd = _build_curl("POST", url, req_headers, masked_req)
+    meta = log_meta or {}
+    action = meta.get("action") or "Test Connection"
     t0 = time.monotonic()
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
@@ -148,20 +157,22 @@ async def authenticate(settings: dict, force_refresh: bool = False, *, db=None, 
         dur = int((time.monotonic() - t0) * 1000)
         err = f"Could not reach Selloship API: {str(exc) or type(exc).__name__}"
         logger.warning("Selloship auth request error: %r", exc)
-        if log_on_call:
-            await record_log(
-                db,
-                action="Test Connection",
-                endpoint="/authToken",
-                method="POST",
-                status="ERROR",
-                duration_ms=dur,
-                full_url=url,
-                request_headers=req_headers,
-                curl_command=curl_cmd,
-                error_message=err,
-                request_payload=masked_req,
-            )
+        await record_log(
+            db,
+            action=action,
+            endpoint="/authToken",
+            method="POST",
+            status="ERROR",
+            duration_ms=dur,
+            order_id=meta.get("orderId"),
+            order_number=meta.get("orderNumber"),
+            awb=meta.get("awb"),
+            full_url=url,
+            request_headers=req_headers,
+            curl_command=curl_cmd,
+            error_message=err,
+            request_payload=masked_req,
+        )
         raise HTTPException(status_code=502, detail=err)
 
     dur = int((time.monotonic() - t0) * 1000)
@@ -169,42 +180,46 @@ async def authenticate(settings: dict, force_refresh: bool = False, *, db=None, 
         data = resp.json()
     except ValueError:
         err = f"Selloship auth returned invalid response (HTTP {resp.status_code})"
-        if log_on_call:
-            await record_log(
-                db,
-                action="Test Connection",
-                endpoint="/authToken",
-                method="POST",
-                status="ERROR",
-                duration_ms=dur,
-                http_status=resp.status_code,
-                full_url=url,
-                request_headers=req_headers,
-                curl_command=curl_cmd,
-                error_message=err,
-                request_payload=masked_req,
-                response_body=resp.text[:2000],
-            )
+        await record_log(
+            db,
+            action=action,
+            endpoint="/authToken",
+            method="POST",
+            status="ERROR",
+            duration_ms=dur,
+            http_status=resp.status_code,
+            order_id=meta.get("orderId"),
+            order_number=meta.get("orderNumber"),
+            awb=meta.get("awb"),
+            full_url=url,
+            request_headers=req_headers,
+            curl_command=curl_cmd,
+            error_message=err,
+            request_payload=masked_req,
+            response_body=resp.text[:2000],
+        )
         raise HTTPException(status_code=502, detail=err)
 
     if resp.status_code >= 400 or not _is_success(data) or not data.get("token"):
         detail = _extract_error(data, f"Selloship authentication failed (HTTP {resp.status_code})")
-        if log_on_call:
-            await record_log(
-                db,
-                action="Test Connection",
-                endpoint="/authToken",
-                method="POST",
-                status="FAILED",
-                duration_ms=dur,
-                http_status=resp.status_code,
-                full_url=url,
-                request_headers=req_headers,
-                curl_command=curl_cmd,
-                error_message=detail,
-                request_payload=masked_req,
-                response_body=data,
-            )
+        await record_log(
+            db,
+            action=action,
+            endpoint="/authToken",
+            method="POST",
+            status="FAILED",
+            duration_ms=dur,
+            http_status=resp.status_code,
+            order_id=meta.get("orderId"),
+            order_number=meta.get("orderNumber"),
+            awb=meta.get("awb"),
+            full_url=url,
+            request_headers=req_headers,
+            curl_command=curl_cmd,
+            error_message=detail,
+            request_payload=masked_req,
+            response_body=data,
+        )
         raise HTTPException(status_code=400, detail=detail)
 
     token = str(data["token"]).strip()
@@ -244,7 +259,7 @@ async def _authed_request(
     action = meta.get("action", path.strip("/"))
 
     for attempt in range(2):
-        token = await authenticate(settings, force_refresh=(attempt > 0))
+        token = await authenticate(settings, force_refresh=(attempt > 0), db=db, log_meta=meta)
         headers = {"Authorization": token, "Content-Type": "application/json"}
         curl_cmd = _build_curl(method, full_url, headers, json_body)
         t0 = time.monotonic()

@@ -15,14 +15,12 @@ async def get_payment_settings(db=Depends(get_database)):
 
 @router.get("/admin", dependencies=[Depends(get_current_admin)])
 async def get_admin_payment_settings(db=Depends(get_database)):
-    settings = await payment_settings_service.get_payment_settings(db)
-    return payment_settings_service.masked_admin_payment_settings(settings)
+    return await payment_settings_service.get_payment_settings(db)
 
 
 @router.put("", dependencies=[Depends(get_current_admin)])
 async def save_payment_settings(body: PaymentSettings, db=Depends(get_database)):
-    saved = await payment_settings_service.save_payment_settings(db, body.model_dump())
-    return payment_settings_service.masked_admin_payment_settings(saved)
+    return await payment_settings_service.save_payment_settings(db, body.model_dump())
 
 
 @router.post("/test", dependencies=[Depends(get_current_admin)])

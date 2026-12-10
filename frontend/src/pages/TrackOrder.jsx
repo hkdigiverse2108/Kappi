@@ -107,9 +107,16 @@ export const TrackOrder = () => {
 
       {loading && <p className="text-center text-xs text-muted">Finding your order...</p>}
       {!loading && error && (
-        <div className="max-w-md mx-auto p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-error font-semibold flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="max-w-md mx-auto p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-error font-semibold flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </span>
+          {error.toLowerCase().includes('sign in') && (
+            <Link to="/login" className="px-3 py-1 rounded-lg bg-emerald-deep text-white text-[11px] shrink-0">
+              Sign In
+            </Link>
+          )}
         </div>
       )}
 
@@ -148,7 +155,7 @@ export const TrackOrder = () => {
 
           {isStopped && (
             <p className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-error">
-              This order was {orderDetails.status === 'Cancelled' ? 'cancelled' : 'returned'}. Please contact us if you have any questions.
+              This order was {orderDetails.status === 'Cancelled' ? `cancelled${orderDetails.cancelledBy ? ` (by ${orderDetails.cancelledBy})` : ''}` : 'returned'}. Please contact us if you have any questions.
             </p>
           )}
 

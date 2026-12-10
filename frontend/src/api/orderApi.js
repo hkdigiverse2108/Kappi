@@ -31,6 +31,9 @@ export const fetchMyOrders = () => fetch(`${ORDERS_URL}/mine`).then(handleRespon
 export const trackOrder = (orderNumber) =>
   fetch(`${ORDERS_URL}/track/${encodeURIComponent(orderNumber.trim())}`).then(handleResponse);
 
+export const cancelMyOrder = (orderId) =>
+  fetch(`${ORDERS_URL}/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' }).then(handleResponse);
+
 // Admin
 export const fetchOrders = () => fetch(ORDERS_URL).then(handleResponse);
 export const createManualOrder = (order) => sendJson(`${ORDERS_URL}/manual`, 'POST', order);
@@ -53,9 +56,12 @@ export const formatOrderDate = (iso) => (iso ? istDate(iso) : '');
 // Backend order -> the fields the website's account, success and tracking pages show
 export const toCustomerOrder = (order) => ({
   id: order.orderNumber,
+  orderId: order.id,
   date: formatOrderDate(order.createdAt),
   createdAt: order.createdAt,
   status: order.status,
+  cancelledBy: order.cancelledBy || '',
+  cancelledAt: order.cancelledAt || '',
   statusHistory: order.statusHistory || [],
   total: order.pricing?.total ?? 0,
   pricing: order.pricing || {},

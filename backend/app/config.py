@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = Field(default="", validation_alias=AliasChoices("SMTP_PASSWORD", "SMTP_PASS"))
 
     # Selloship 2.0 Delivery Partner (optional env defaults; can also be configured in Admin > Delivery & Payments)
-    SELLOSHIP_BASE_URL: str = "https://selloship.in/api/lock_actvs/channels"
+    SELLOSHIP_BASE_URL: str = "https://selloship.com/api/lock_actvs/channels"
     SELLOSHIP_USERNAME: str = ""
     SELLOSHIP_PASSWORD: str = ""
     SELLOSHIP_WEBHOOK_SECRET: str = ""

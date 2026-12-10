@@ -278,6 +278,7 @@ async def create_razorpay_checkout(db, data: dict, user: dict | None) -> dict:
     """Creates a Razorpay order for the computed checkout total before opening Razorpay modal."""
     data = {**data, "paymentMethod": "razorpay"}
     order, _, payment_settings = await _prepare_checkout(db, data, user, None)
+    await stock_service.check_available(db, order["items"])
     receipt = f"kap_{uuid.uuid4().hex[:12]}"
     rzp = await razorpay_service.create_razorpay_order(payment_settings, order["pricing"]["total"], receipt)
     return {
@@ -375,17 +376,21 @@ async def list_my_orders(db, user: dict) -> list[dict]:
     return await order_repo.get_orders_for_user(db, user["id"])
 
 
-async def track_order(db, order_number: str) -> dict:
-    """What the public Track Order page may show: no address, phone or email."""
+async def track_order(db, order_number: str, user: dict | None = None) -> dict:
+    """Only the signed-in owner of an order may track it."""
+    if not user:
+        raise HTTPException(status_code=401, detail="Please sign in to track your order")
     # "kap745327" or "KAP 745327" also find KAP-745327
     digits = re.sub(r"\D", "", order_number)
     number = f"KAP-{digits}"
     order = await order_repo.get_order_by_number(db, number)
-    if not order:
+    if not order or order.get("userId") != user["id"]:
         raise HTTPException(status_code=404, detail="No order found with this order ID")
     return {
         "orderNumber": order["orderNumber"],
         "status": order["status"],
+        "cancelledBy": order.get("cancelledBy"),
+        "cancelledAt": order.get("cancelledAt"),
         "statusHistory": order.get("statusHistory", []),
         "createdAt": order["createdAt"],
         "items": [
@@ -419,14 +424,30 @@ async def mark_orders_read(db, order_ids: list[str] | None, read: bool) -> dict:
     return {"updated": count}
 
 
-async def _apply_status_transition(db, order: dict, status: str, now: str, *, allow_cod_paid: bool = True) -> dict:
+async def _apply_status_transition(
+    db,
+    order: dict,
+    status: str,
+    now: str,
+    *,
+    allow_cod_paid: bool = True,
+    cancelled_by: str | None = None,
+) -> dict:
     """Builds MongoDB $set changes for an order status change (history, stock, timestamps, COD payment)."""
     changes: dict = {}
     if not status or status == order["status"]:
         return changes
 
     changes["status"] = status
-    changes["statusHistory"] = order.get("statusHistory", []) + [{"status": status, "at": now}]
+    entry = {"status": status, "at": now}
+    if status == "Cancelled" and cancelled_by:
+        entry["by"] = cancelled_by
+        changes["cancelledBy"] = cancelled_by
+        changes["cancelledAt"] = now
+    elif status != "Cancelled" and order.get("cancelledBy"):
+        changes["cancelledBy"] = None
+        changes["cancelledAt"] = None
+    changes["statusHistory"] = order.get("statusHistory", []) + [entry]
     if order.get("stockDeducted"):
         was_returned = order["status"] in STOCK_RETURNED_STATUSES
         if status in STOCK_RETURNED_STATUSES and not was_returned:
@@ -457,12 +478,20 @@ async def update_order(db, order_id: str, data: dict, background_tasks: Backgrou
     for field in ("courier", "awb", "trackingUrl"):
         if data.get(field) is not None:
             changes[f"fulfillment.{field}"] = data[field].strip()
+    if data.get("carrierStatus") is not None:
+        cs = data["carrierStatus"].strip()
+        changes["fulfillment.lastCarrierStatus"] = cs
+        changes["fulfillment.lastSyncedAt"] = now
     if data.get("paymentStatus"):
         changes["payment.status"] = data["paymentStatus"]
         if data["paymentStatus"] == "Paid" and not order["payment"].get("paidAt"):
             changes["payment.paidAt"] = now
 
     status = data.get("status")
+    if data.get("carrierStatus"):
+        mapped_from_carrier = selloship_service.map_selloship_status(data["carrierStatus"])
+        if mapped_from_carrier and (not status or status == order["status"]):
+            status = mapped_from_carrier
     changes.update(
         await _apply_status_transition(
             db,
@@ -470,6 +499,7 @@ async def update_order(db, order_id: str, data: dict, background_tasks: Backgrou
             status,
             now,
             allow_cod_paid=not data.get("paymentStatus"),
+            cancelled_by=data.get("cancelledBy") or "Kapee Admin",
         )
     )
 
@@ -533,7 +563,7 @@ async def apply_selloship_tracking_update(
 
     mapped = selloship_service.map_selloship_status(carrier_status)
     if mapped and mapped != order["status"]:
-        changes.update(await _apply_status_transition(db, order, mapped, now))
+        changes.update(await _apply_status_transition(db, order, mapped, now, cancelled_by="Selloship"))
 
     updated = await order_repo.update_order(db, order["id"], changes)
     return {
@@ -618,6 +648,17 @@ async def create_reverse_pickup(db, order_id: str, overrides: dict | None = None
         "fulfillment.lastCarrierStatus": "RVP_CREATED",
         "fulfillment.lastSyncedAt": now,
     }
+    return await order_repo.update_order(db, order_id, changes)
+
+
+async def customer_cancel_order(db, order_id: str, user: dict) -> dict:
+    order = await order_repo.get_order(db, order_id)
+    if not order or order.get("userId") != user["id"]:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if order["status"] not in ("Pending", "Confirmed"):
+        raise HTTPException(status_code=400, detail=f"Cannot cancel an order that is already {order['status']}")
+    now = _now()
+    changes = await _apply_status_transition(db, order, "Cancelled", now, cancelled_by="Customer")
     return await order_repo.update_order(db, order_id, changes)
 
 

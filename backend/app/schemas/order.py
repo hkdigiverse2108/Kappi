@@ -88,6 +88,8 @@ class OrdersReadUpdate(BaseModel):
 class OrderUpdate(BaseModel):
     """Fields the admin can change on an order; anything left out stays as it is."""
     status: OrderStatus | None = None
+    carrierStatus: str | None = None
+    cancelledBy: Literal["Customer", "Kapee Admin", "Selloship"] | None = None
     paymentStatus: Literal["Pending", "Paid", "Refunded"] | None = None
     courier: str | None = None
     awb: str | None = None

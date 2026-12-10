@@ -26,7 +26,7 @@ class WarehouseAddress(BaseModel):
 class DeliverySettingsUpdate(BaseModel):
     enabled: bool = False
     mode: Literal["Live", "Sandbox"] = "Sandbox"
-    baseUrl: str = "https://selloship.in/api/lock_actvs/channels"
+    baseUrl: str = "https://selloship.com/api/lock_actvs/channels"
     username: str = ""
     password: str = ""
     serviceType: Literal["Air", "Surface"] = "Air"

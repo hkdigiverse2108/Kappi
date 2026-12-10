@@ -11,25 +11,17 @@ router = APIRouter(prefix="/api/delivery-settings", tags=["Delivery Settings"])
 
 @router.get("", dependencies=[Depends(get_current_admin)])
 async def get_delivery_settings(db=Depends(get_database)):
-    settings = await delivery_settings_service.get_delivery_settings(db)
-    # Mask password before sending to browser
-    return {**settings, "password": "••••••••" if settings.get("password") else ""}
+    return await delivery_settings_service.get_delivery_settings(db)
 
 
 @router.put("", dependencies=[Depends(get_current_admin)])
 async def save_delivery_settings(body: DeliverySettingsUpdate, db=Depends(get_database)):
-    saved = await delivery_settings_service.save_delivery_settings(db, body.model_dump())
-    return {**saved, "password": "••••••••" if saved.get("password") else ""}
+    return await delivery_settings_service.save_delivery_settings(db, body.model_dump())
 
 
 @router.post("/test", dependencies=[Depends(get_current_admin)])
 async def test_delivery_connection(db=Depends(get_database)):
-    result = await delivery_settings_service.test_delivery_connection(db)
-    settings = result["settings"]
-    return {
-        **result,
-        "settings": {**settings, "password": "••••••••" if settings.get("password") else ""},
-    }
+    return await delivery_settings_service.test_delivery_connection(db)
 
 
 @router.get("/logs", dependencies=[Depends(get_current_admin)])

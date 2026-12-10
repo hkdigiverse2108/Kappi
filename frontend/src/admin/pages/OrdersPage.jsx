@@ -76,6 +76,21 @@ const HoverTip = ({ icon: Icon, title, text }) => {
 // e.g. "26 Oct 2026, 3:22 PM" (IST)
 const formatOrderTime = istDateTime;
 
+const SELLOSHIP_CARRIER_STATUSES = [
+  { value: '', label: 'Not Set' },
+  { value: 'MANIFESTED', label: 'MANIFESTED (Packed)', orderStatus: 'Packed' },
+  { value: 'PICKUP_SCHEDULED', label: 'PICKUP_SCHEDULED (Packed)', orderStatus: 'Packed' },
+  { value: 'PICKED_UP', label: 'PICKED_UP (Shipped)', orderStatus: 'Shipped' },
+  { value: 'IN_TRANSIT', label: 'IN_TRANSIT (Shipped)', orderStatus: 'Shipped' },
+  { value: 'OUT_FOR_DELIVERY', label: 'OUT_FOR_DELIVERY (Out for delivery)', orderStatus: 'Out for delivery' },
+  { value: 'DELIVERED', label: 'DELIVERED (Delivered)', orderStatus: 'Delivered' },
+  { value: 'RTO', label: 'RTO (RTO/Returned)', orderStatus: 'RTO/Returned' },
+  { value: 'RTO_IN_TRANSIT', label: 'RTO_IN_TRANSIT (RTO/Returned)', orderStatus: 'RTO/Returned' },
+  { value: 'RTO_DELIVERED', label: 'RTO_DELIVERED (RTO/Returned)', orderStatus: 'RTO/Returned' },
+  { value: 'RETURN_RECEIVED', label: 'RETURN_RECEIVED (RTO/Returned)', orderStatus: 'RTO/Returned' },
+  { value: 'CANCELLED', label: 'CANCELLED (Cancelled)', orderStatus: 'Cancelled' }
+];
+
 export const OrdersPage = () => {
   const {
     orders,
@@ -188,6 +203,7 @@ export const OrdersPage = () => {
     useAdminStore.getState().markOrderRead(order.id);
     setOrderEdit({
       status: order.status,
+      carrierStatus: order.fulfillment?.lastCarrierStatus || '',
       paymentStatus: order.payment?.status || 'Pending',
       courier: order.fulfillment?.courier || '',
       awb: order.fulfillment?.awb || '',
@@ -221,6 +237,8 @@ export const OrdersPage = () => {
   // Delete dialog
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState(null);
+  // Cancel order / AWB confirmation popup (prevents accidental clicks)
+  const [cancelConfirm, setCancelConfirm] = useState(null);
 
   const statusOptions = [
     { value: 'All', label: 'All Statuses' },
@@ -506,6 +524,8 @@ export const OrdersPage = () => {
     setIsSavingOrder(true);
     const saved = await updateOrder(selectedOrder.id, {
       status: orderEdit.status,
+      carrierStatus: orderEdit.carrierStatus,
+      ...(orderEdit.status === 'Cancelled' ? { cancelledBy: 'Kapee Admin' } : {}),
       paymentStatus: orderEdit.paymentStatus,
       courier: orderEdit.courier,
       awb: orderEdit.awb,
@@ -891,7 +911,14 @@ export const OrdersPage = () => {
             {orderEdit && (
               <div className="p-4 rounded-2xl bg-white dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 space-y-3 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-stone-400 font-bold uppercase text-[10px]">Status, Payment & Courier</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-stone-400 font-bold uppercase text-[10px]">Status, Payment & Courier</span>
+                    {selectedOrder.status === 'Cancelled' && selectedOrder.cancelledBy && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                        Cancelled by {selectedOrder.cancelledBy}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[10px] text-stone-400">
                     {selectedOrder.source === 'Admin' ? 'Manual order' : 'Website order'} • Payment: {selectedOrder.payment?.method}
                   </span>
@@ -901,8 +928,44 @@ export const OrdersPage = () => {
                     <label className="font-semibold text-stone-700 dark:text-stone-300">Order Status</label>
                     <CustomSelect
                       value={orderEdit.status}
-                      onChange={(e) => setOrderEdit({ ...orderEdit, status: e.target.value })}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value;
+                        if (nextStatus === 'Cancelled' && orderEdit.status !== 'Cancelled') {
+                          setCancelConfirm({
+                            type: 'status',
+                            nextStatus: 'Cancelled',
+                            nextCarrierStatus: orderEdit.carrierStatus
+                          });
+                          return;
+                        }
+                        setOrderEdit({ ...orderEdit, status: nextStatus });
+                      }}
                       options={['Pending', 'Confirmed', 'Packed', 'Shipped', 'Out for delivery', 'Delivered', 'Cancelled', 'RTO/Returned'].map((st) => ({ value: st, label: st }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-semibold text-stone-700 dark:text-stone-300">Selloship / Carrier Status</label>
+                    <CustomSelect
+                      value={orderEdit.carrierStatus}
+                      onChange={(e) => {
+                        const cs = e.target.value;
+                        const match = SELLOSHIP_CARRIER_STATUSES.find((s) => s.value === cs);
+                        const nextStatus = match?.orderStatus || orderEdit.status;
+                        if ((cs === 'CANCELLED' || nextStatus === 'Cancelled') && orderEdit.status !== 'Cancelled') {
+                          setCancelConfirm({
+                            type: 'status',
+                            nextStatus: 'Cancelled',
+                            nextCarrierStatus: cs
+                          });
+                          return;
+                        }
+                        setOrderEdit({
+                          ...orderEdit,
+                          carrierStatus: cs,
+                          status: nextStatus
+                        });
+                      }}
+                      options={SELLOSHIP_CARRIER_STATUSES.map(({ value, label }) => ({ value, label }))}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1084,19 +1147,7 @@ export const OrdersPage = () => {
                       <button
                         type="button"
                         disabled={!!shippingBusy}
-                        onClick={async () => {
-                          setShippingBusy('cancel');
-                          const saved = await cancelOrderShipment(selectedOrder.id);
-                          setShippingBusy('');
-                          if (saved) {
-                            openOrder(saved);
-                            addToast({
-                              type: 'info',
-                              title: 'AWB Cancelled',
-                              message: 'Shipment cancelled with Selloship.'
-                            });
-                          }
-                        }}
+                        onClick={() => setCancelConfirm({ type: 'awb' })}
                         className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-stone-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 disabled:opacity-60"
                       >
                         <XCircle className="w-3.5 h-3.5" />
@@ -1700,6 +1751,46 @@ export const OrdersPage = () => {
           </div>
         </div>
       )}
+
+      {/* Cancel Order / AWB Confirmation */}
+      <ConfirmDialog
+        isOpen={!!cancelConfirm}
+        onClose={() => setCancelConfirm(null)}
+        title={cancelConfirm?.type === 'awb' ? 'Cancel Selloship AWB?' : 'Cancel This Order?'}
+        message={
+          cancelConfirm?.type === 'awb'
+            ? `Are you sure you want to cancel AWB ${selectedOrder?.fulfillment?.awb} with Selloship?`
+            : `Are you sure you want to cancel order #${selectedOrder?.orderNumber}? Stock will be released back.`
+        }
+        confirmText="Yes, Cancel"
+        cancelText="Keep Order"
+        onConfirm={async () => {
+          const action = cancelConfirm;
+          setCancelConfirm(null);
+          if (!action || !selectedOrder) return;
+          if (action.type === 'awb') {
+            setShippingBusy('cancel');
+            const saved = await cancelOrderShipment(selectedOrder.id);
+            setShippingBusy('');
+            if (saved) {
+              openOrder(saved);
+              addToast({ type: 'info', title: 'AWB Cancelled', message: 'Shipment cancelled with Selloship.' });
+            }
+            return;
+          }
+          setIsSavingOrder(true);
+          const saved = await updateOrder(selectedOrder.id, {
+            status: 'Cancelled',
+            carrierStatus: action.nextCarrierStatus || 'CANCELLED',
+            cancelledBy: 'Kapee Admin'
+          });
+          setIsSavingOrder(false);
+          if (saved) {
+            openOrder(saved);
+            addToast({ type: 'info', title: 'Order Cancelled', message: `Order ${saved.orderNumber} marked as Cancelled.` });
+          }
+        }}
+      />
 
       {/* Delete Confirmation */}
       <ConfirmDialog

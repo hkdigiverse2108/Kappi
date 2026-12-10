@@ -28,6 +28,7 @@ import { Helmet } from 'react-helmet-async';
 import { useUserStore } from '../store/useUserStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { confirmDelete } from '../store/useConfirmStore';
+import { cancelMyOrder } from '../api/orderApi';
 
 export const Account = () => {
   const [searchParams] = useSearchParams();
@@ -35,7 +36,7 @@ export const Account = () => {
   const [activeTab, setActiveTab] = useState(defaultTab);
 
   const navigate = useNavigate();
-  const { user, isLoggedIn, logout, deleteAddress, addAddress, updateAddress, updateProfile, setDefaultAddress } = useUserStore();
+  const { user, isLoggedIn, logout, loadMyOrders, deleteAddress, addAddress, updateAddress, updateProfile, setDefaultAddress } = useUserStore();
   const { wishlist } = useWishlistStore();
 
   // Edit Profile Modal
@@ -343,6 +344,7 @@ export const Account = () => {
                       <div className="flex flex-col sm:items-end gap-2 w-full sm:w-auto">
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-soft text-emerald-deep flex items-center gap-1">
                           <CheckCircle className="w-3.5 h-3.5 text-success" /> {order.status}
+                          {order.status === 'Cancelled' && order.cancelledBy ? ` (${order.cancelledBy})` : ''}
                         </span>
                         {(order.carrier || order.trackingNumber) && (
                           <span className="text-[11px] text-muted">
@@ -350,12 +352,30 @@ export const Account = () => {
                             {order.trackingNumber ? ` • AWB: ${order.trackingNumber}` : ''}
                           </span>
                         )}
-                        <Link
-                          to={`/track-order?orderId=${order.id}`}
-                          className="btn-primary text-xs py-2 px-4 flex items-center gap-1"
-                        >
-                          <Truck className="w-3.5 h-3.5" /> Track Order
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          {['Pending', 'Confirmed'].includes(order.status) && order.orderId && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                confirmDelete({
+                                  title: 'Cancel Order?',
+                                  message: `Are you sure you want to cancel order ${order.id}?`,
+                                  confirmText: 'Yes, Cancel',
+                                  onConfirm: () => cancelMyOrder(order.orderId).then(() => loadMyOrders()).catch((err) => window.alert(err.message))
+                                })
+                              }
+                              className="px-3 py-2 rounded-xl text-xs font-semibold border border-red-200 text-error hover:bg-red-50"
+                            >
+                              Cancel Order
+                            </button>
+                          )}
+                          <Link
+                            to={`/track-order?orderId=${order.id}`}
+                            className="btn-primary text-xs py-2 px-4 flex items-center gap-1"
+                          >
+                            <Truck className="w-3.5 h-3.5" /> Track Order
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </div>
