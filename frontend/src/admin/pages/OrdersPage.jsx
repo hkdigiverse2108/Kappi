@@ -201,9 +201,28 @@ export const OrdersPage = () => {
     setSelectedOrder(order);
     // Opening an order marks its notification as read
     useAdminStore.getState().markOrderRead(order.id);
+    const rawCs = (order.fulfillment?.lastCarrierStatus || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const csMap = {
+      CANCEL: 'CANCELLED',
+      CANCELED: 'CANCELLED',
+      CANCELLED: 'CANCELLED',
+      TRANSIT: 'IN_TRANSIT',
+      INTRANSIT: 'IN_TRANSIT',
+      OUTFORDELIVERY: 'OUT_FOR_DELIVERY',
+      OFD: 'OUT_FOR_DELIVERY',
+      PICKEDUP: 'PICKED_UP',
+      PICKUPSCHEDULED: 'PICKUP_SCHEDULED',
+      RTOINTRANSIT: 'RTO_IN_TRANSIT',
+      RTODELIVERED: 'RTO_DELIVERED',
+      RETURNRECEIVED: 'RETURN_RECEIVED',
+      MANIFESTED: 'MANIFESTED',
+      DELIVERED: 'DELIVERED',
+      RTO: 'RTO'
+    };
+    const normalizedCs = csMap[rawCs] || '';
     setOrderEdit({
       status: order.status,
-      carrierStatus: order.fulfillment?.lastCarrierStatus || '',
+      carrierStatus: normalizedCs,
       paymentStatus: order.payment?.status || 'Pending',
       courier: order.fulfillment?.courier || '',
       awb: order.fulfillment?.awb || '',

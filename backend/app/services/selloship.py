@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -529,24 +530,50 @@ async def generate_manifest(settings: dict, awb_numbers: list[str], *, db=None, 
 def map_selloship_status(raw_status: str | None) -> str | None:
     if not raw_status:
         return None
-    norm = str(raw_status).strip().upper().replace("-", "_").replace(" ", "_")
+    # Strip spaces, underscores, and hyphens so e.g. IN_TRANSIT, IN TRANSIT, and INTRANSIT all match
+    compact = re.sub(r"[^A-Z0-9]", "", str(raw_status).upper())
     mapping = {
         "MANIFESTED": "Packed",
-        "PICKUP_SCHEDULED": "Packed",
-        "PICKED_UP": "Shipped",
-        "IN_TRANSIT": "Shipped",
+        "PROCESSING": "Packed",
+        "READYTOSHIP": "Packed",
+        "PICKUPSCHEDULED": "Packed",
+        "PICKUPS": "Packed",
+        "PICKUP": "Packed",
+        "PICKEDUP": "Shipped",
+        "INTRANSIT": "Shipped",
+        "TRANSIT": "Shipped",
         "DISPATCHED": "Shipped",
         "SHIPPED": "Shipped",
-        "OUT_FOR_DELIVERY": "Out for delivery",
+        "OUTFORDELIVERY": "Out for delivery",
         "OFD": "Out for delivery",
+        "UNDELIVERED": "Out for delivery",
+        "NDR": "Out for delivery",
+        "NDRPENDING": "Out for delivery",
         "DELIVERED": "Delivered",
         "RTO": "RTO/Returned",
-        "RTO_INITIATED": "RTO/Returned",
-        "RTO_IN_TRANSIT": "RTO/Returned",
-        "RTO_DELIVERED": "RTO/Returned",
-        "RETURN_RECEIVED": "RTO/Returned",
+        "RTOINITIATED": "RTO/Returned",
+        "RTOINTRANSIT": "RTO/Returned",
+        "RTODELIVERED": "RTO/Returned",
+        "RETURNRECEIVED": "RTO/Returned",
+        "RECEIVED": "RTO/Returned",
         "RETURNED": "RTO/Returned",
+        "CANCEL": "Cancelled",
         "CANCELLED": "Cancelled",
         "CANCELED": "Cancelled",
+        "ORDERCANCELLED": "Cancelled",
+        "PICKUPCANCELLED": "Cancelled",
     }
-    return mapping.get(norm)
+    if compact in mapping:
+        return mapping[compact]
+    # Keyword fallback for any other Selloship sub-status text
+    if "DELIVERED" in compact and "UN" not in compact and "RTO" not in compact:
+        return "Delivered"
+    if "OUTFORDELIVERY" in compact or "OFD" in compact:
+        return "Out for delivery"
+    if "RTO" in compact or "RETURN" in compact:
+        return "RTO/Returned"
+    if "CANCEL" in compact:
+        return "Cancelled"
+    if "TRANSIT" in compact or "PICKED" in compact or "DISPATCH" in compact:
+        return "Shipped"
+    return None
