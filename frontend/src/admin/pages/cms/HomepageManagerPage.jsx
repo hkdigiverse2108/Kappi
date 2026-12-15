@@ -435,6 +435,16 @@ export const HomepageManagerPage = () => {
     });
   };
 
+  const addUgcPostOrReel = (mediaType = 'reel') => {
+    setUgcForm((prev) => ({
+      ...prev,
+      images: [
+        ...(prev.images || []),
+        { id: `ugc-${Date.now()}`, mediaType, image: '', link: '', alt: '', active: true }
+      ]
+    }));
+  };
+
   const handleUgcUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1687,8 +1697,8 @@ export const HomepageManagerPage = () => {
          ========================================================= */}
       {activeTab === 'ugc' && (
         <SettingsCard
-          title="Instagram Grid"
-          description="Header texts and the photos shown in the #KapeeClean grid."
+          title="Instagram Grid (Posts & Reels)"
+          description="Add Instagram Post or Reel links directly, or upload custom photos for the #KapeeClean grid."
           onSave={() => saveSection('ugcSection', ugcForm, 'Instagram Grid')}
           saveLabel="Save Instagram Grid"
         >
@@ -1698,37 +1708,104 @@ export const HomepageManagerPage = () => {
             <TextField label="Subtitle" value={ugcForm.subheading} onChange={(v) => setUgcForm({ ...ugcForm, subheading: v })} placeholder="Join thousands of Indian families..." />
           </div>
 
-          <div className="flex items-center justify-between text-xs">
-            <p className="font-semibold text-stone-700 dark:text-stone-300">Photos ({(ugcForm.images || []).length})</p>
-            <button
-              type="button"
-              onClick={() => openUgcFilePicker()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-deep hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all active:scale-95"
-            >
-              <UploadCloud className="w-3.5 h-3.5" />
-              <span>Upload Photo</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <p className="font-semibold text-stone-700 dark:text-stone-300">Posts &amp; Reels ({(ugcForm.images || []).length})</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => addUgcPostOrReel('reel')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-600 text-emerald-deep dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-semibold transition-all active:scale-95"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Post / Reel Link</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openUgcFilePicker()}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-deep hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all active:scale-95"
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Upload Photo</span>
+              </button>
+            </div>
             <input type="file" ref={ugcInputRef} onChange={handleUgcUpload} accept="image/*" className="hidden" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-            {(ugcForm.images || []).map((img) => (
-              <div key={img.id} className="rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => openUgcFilePicker(img.id)}
-                  className="group relative block w-full h-36 cursor-pointer"
-                  title="Click to change photo"
-                >
-                  <img src={img.image} alt={img.alt || ''} className="w-full h-full object-cover" />
-                  <span className="absolute inset-0 bg-ink/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-semibold">
-                    <UploadCloud className="w-4 h-4" />
-                    Change Photo
-                  </span>
-                </button>
+            {(ugcForm.images || []).map((img) => {
+              const detectedType = img.mediaType || (/\/reel(s)?\//i.test(img.link || '') ? 'reel' : 'post');
+              return (
+              <div key={img.id} className="rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden bg-white dark:bg-stone-900">
+                {img.image ? (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => openUgcFilePicker(img.id)}
+                      className="group relative block w-full h-36 cursor-pointer"
+                      title="Click to change photo"
+                    >
+                      <img src={img.image} alt={img.alt || ''} className="w-full h-full object-contain bg-stone-50 dark:bg-stone-800" />
+                      <span className="absolute inset-0 bg-ink/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-semibold">
+                        <UploadCloud className="w-4 h-4" />
+                        Change Photo
+                      </span>
+                    </button>
+                    {img.link && (
+                      <button
+                        type="button"
+                        onClick={() => updateUgcImage(img.id, { image: '' })}
+                        className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-semibold hover:bg-black"
+                        title="Use live Instagram embed instead of photo"
+                      >
+                        Use Embed
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="h-36 bg-stone-50 dark:bg-stone-800/70 flex flex-col items-center justify-center gap-2 p-3 text-center border-b border-stone-200 dark:border-stone-700">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-deep dark:bg-emerald-950/60 dark:text-emerald-300">
+                      Instagram {detectedType === 'reel' ? 'Reel' : 'Post'} Embed
+                    </span>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {img.link ? 'Live embed will appear on homepage' : 'Paste an Instagram Post or Reel URL below'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openUgcFilePicker(img.id)}
+                      className="text-[11px] font-semibold text-emerald-deep dark:text-emerald-400 hover:underline"
+                    >
+                      + Upload custom cover (optional)
+                    </button>
+                  </div>
+                )}
                 <div className="p-3 space-y-2">
-                  <TextField label="Instagram / Click Link" value={img.link} onChange={(v) => updateUgcImage(img.id, { link: v })} placeholder="https://instagram.com/p/..." />
-                  <TextField label="Alt Text" value={img.alt} onChange={(v) => updateUgcImage(img.id, { alt: v })} placeholder="KAPEE clean community" />
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mr-1">Type:</span>
+                    {['post', 'reel'].map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => updateUgcImage(img.id, { mediaType: t })}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors capitalize ${
+                          detectedType === t
+                            ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-deep dark:text-emerald-300'
+                            : 'border-stone-200 dark:border-stone-700 text-stone-500'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <TextField
+                    label="Instagram Post / Reel URL"
+                    value={img.link}
+                    onChange={(v) => {
+                      const autoType = /\/reel(s)?\//i.test(v) ? 'reel' : /\/p\//i.test(v) ? 'post' : detectedType;
+                      updateUgcImage(img.id, { link: v, mediaType: autoType });
+                    }}
+                    placeholder="https://www.instagram.com/reel/... or /p/..."
+                  />
+                  <TextField label="Caption / Alt Text" value={img.alt} onChange={(v) => updateUgcImage(img.id, { alt: v })} placeholder="KAPEE clean community" />
                   <div className="flex items-center justify-between pt-1">
                     <button
                       type="button"
@@ -1740,16 +1817,17 @@ export const HomepageManagerPage = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => confirmDelete({ title: 'Remove Photo?', message: 'Remove this customer photo?', onConfirm: () => setUgcForm({ ...ugcForm, images: (ugcForm.images || []).filter((i) => i.id !== img.id) }) })}
+                      onClick={() => confirmDelete({ title: 'Remove Item?', message: 'Remove this Instagram Post / Reel?', onConfirm: () => setUgcForm({ ...ugcForm, images: (ugcForm.images || []).filter((i) => i.id !== img.id) }) })}
                       className="p-1.5 rounded-lg text-stone-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                      title="Remove Photo"
+                      title="Remove Item"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </SettingsCard>
       )}

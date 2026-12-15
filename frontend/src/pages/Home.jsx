@@ -31,6 +31,14 @@ import { HeroCarousel, getHeroSlides } from '../components/home/HeroCarousel';
 import { FadeIn, ScaleIn, StaggerContainer, StaggerItem } from '../components/common/MotionWrapper';
 import { useAdminStore } from '../admin/store/adminStore';
 
+const getInstagramEmbedUrl = (url) => {
+  if (!url) return '';
+  const match = String(url).match(/instagram\.com\/(?:[^/]+\/)?(p|reel|reels)\/([A-Za-z0-9_-]+)/i);
+  if (!match) return '';
+  const kind = match[1].toLowerCase() === 'p' ? 'p' : 'reel';
+  return `https://www.instagram.com/${kind}/${match[2]}/embed/`;
+};
+
 const ICON_MAP = {
   Sparkles,
   ShieldCheck,
@@ -74,7 +82,10 @@ export const Home = () => {
   const activeTrustPillars =(trustPillars || []).filter((p) => p.active !== false);
   const activeHowItWorksSteps = (howItWorksSteps || []).filter((s) => s.active !== false);
   const activeComparisonRows = (comparisonTable?.rows || []).filter((r) => r.active !== false);
-  const activeUgcImages = (ugcSection?.images || []).filter((img) => img.active !== false);
+  const activeUgcImages = (ugcSection?.images || []).filter(
+    (img) => img.active !== false && (img.image || getInstagramEmbedUrl(img.link))
+  );
+  const hasInstaEmbeds = activeUgcImages.some((img) => !img.image && getInstagramEmbedUrl(img.link));
 
   const isSectionVisible = (sectionId) => {
     if (!homepageSections || homepageSections.length === 0) return true;
@@ -420,8 +431,32 @@ export const Home = () => {
               </div>
             </FadeIn>
 
-            <StaggerContainer staggerChildren={0.08} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {activeUgcImages.map((item, idx) => (
+            <StaggerContainer
+              staggerChildren={0.08}
+              className={`grid gap-4 ${
+                hasInstaEmbeds
+                  ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+              }`}
+            >
+              {activeUgcImages.map((item, idx) => {
+                const embedUrl = getInstagramEmbedUrl(item.link);
+                if (!item.image && embedUrl) {
+                  return (
+                    <StaggerItem key={item.id || idx}>
+                      <div className="rounded-2xl overflow-hidden shadow-xs border border-emerald-soft bg-white aspect-[4/5]">
+                        <iframe
+                          src={embedUrl}
+                          title={item.alt || `Instagram ${item.mediaType || 'post'}`}
+                          className="w-full h-full border-0"
+                          loading="lazy"
+                          allowFullScreen
+                        />
+                      </div>
+                    </StaggerItem>
+                  );
+                }
+                return (
                 <StaggerItem key={item.id || idx}>
                   <a
                     href={toExternalUrl(item.link)}
@@ -440,7 +475,8 @@ export const Home = () => {
                     </div>
                   </a>
                 </StaggerItem>
-              ))}
+                );
+              })}
             </StaggerContainer>
           </div>
         </section>
