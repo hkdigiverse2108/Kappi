@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -83,9 +83,45 @@ export const Home = () => {
   const activeHowItWorksSteps = (howItWorksSteps || []).filter((s) => s.active !== false);
   const activeComparisonRows = (comparisonTable?.rows || []).filter((r) => r.active !== false);
   const activeUgcImages = (ugcSection?.images || []).filter(
-    (img) => img.active !== false && (img.image || getInstagramEmbedUrl(img.link))
+    (img) => img.active !== false && (img.video || img.image || getInstagramEmbedUrl(img.link))
   );
-  const hasInstaEmbeds = activeUgcImages.some((img) => !img.image && getInstagramEmbedUrl(img.link));
+  const hasInstaMedia = activeUgcImages.some((img) => img.video || (!img.image && getInstagramEmbedUrl(img.link)));
+
+  const videoRefs = useRef({});
+  const iframeRefs = useRef({});
+  const [activeMediaId, setActiveMediaId] = useState(null);
+  const [embedResetKey, setEmbedResetKey] = useState({});
+
+  const activateMedia = (id) => {
+    setActiveMediaId((prev) => {
+      if (prev && prev !== id) {
+        if (videoRefs.current[prev]) {
+          videoRefs.current[prev].pause();
+        }
+        if (iframeRefs.current[prev]) {
+          setEmbedResetKey((k) => ({ ...k, [prev]: (k[prev] || 0) + 1 }));
+        }
+      }
+      return id;
+    });
+    Object.entries(videoRefs.current).forEach(([vidId, el]) => {
+      if (vidId !== id && el && !el.paused) el.pause();
+    });
+  };
+
+  // Detect when user clicks inside a different Instagram iframe so the previous one stops
+  useEffect(() => {
+    if (!hasInstaMedia) return undefined;
+    const onBlur = () => {
+      setTimeout(() => {
+        const activeEl = document.activeElement;
+        const matched = Object.entries(iframeRefs.current).find(([, el]) => el && el === activeEl);
+        if (matched) activateMedia(matched[0]);
+      }, 0);
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, [hasInstaMedia]);
 
   const isSectionVisible = (sectionId) => {
     if (!homepageSections || homepageSections.length === 0) return true;
@@ -434,22 +470,46 @@ export const Home = () => {
             <StaggerContainer
               staggerChildren={0.08}
               className={`grid gap-4 ${
-                hasInstaEmbeds
+                hasInstaMedia
                   ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
                   : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
               }`}
             >
               {activeUgcImages.map((item, idx) => {
+                const itemId = String(item.id || idx);
+                if (item.video) {
+                  return (
+                    <StaggerItem key={itemId}>
+                      <div className="rounded-2xl overflow-hidden shadow-xs border border-emerald-soft bg-black aspect-[9/16]">
+                        <video
+                          ref={(el) => { videoRefs.current[itemId] = el; }}
+                          src={item.video}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          onPlay={() => activateMedia(itemId)}
+                          className="w-full h-full object-contain bg-black"
+                        />
+                      </div>
+                    </StaggerItem>
+                  );
+                }
+
                 const embedUrl = getInstagramEmbedUrl(item.link);
                 if (!item.image && embedUrl) {
+                  const resetCount = embedResetKey[itemId] || 0;
                   return (
-                    <StaggerItem key={item.id || idx}>
-                      <div className="rounded-2xl overflow-hidden shadow-xs border border-emerald-soft bg-white aspect-[4/5]">
+                    <StaggerItem key={itemId}>
+                      <div className="relative rounded-2xl overflow-hidden shadow-xs border border-emerald-soft bg-black aspect-[9/16]">
                         <iframe
+                          key={`${itemId}-${resetCount}`}
+                          ref={(el) => { iframeRefs.current[itemId] = el; }}
                           src={embedUrl}
-                          title={item.alt || `Instagram ${item.mediaType || 'post'}`}
-                          className="w-full h-full border-0"
+                          title={item.alt || `Instagram ${item.mediaType || 'reel'}`}
+                          scrolling="no"
+                          className="w-full border-0 -mt-[54px] h-[calc(100%+185px)]"
                           loading="lazy"
+                          allow="autoplay; encrypted-media"
                           allowFullScreen
                         />
                       </div>
@@ -457,7 +517,7 @@ export const Home = () => {
                   );
                 }
                 return (
-                <StaggerItem key={item.id || idx}>
+                <StaggerItem key={itemId}>
                   <a
                     href={toExternalUrl(item.link)}
                     target={item.link ? '_blank' : undefined}

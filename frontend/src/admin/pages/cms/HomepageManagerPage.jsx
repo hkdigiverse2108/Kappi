@@ -414,12 +414,18 @@ export const HomepageManagerPage = () => {
   const [trustHeaderForm, setTrustHeaderForm] = useSectionForm(trustSection);
   const [ugcForm, setUgcForm] = useSectionForm(ugcSection);
   const ugcInputRef = useRef(null);
-  // Id of the photo being replaced (null = the upload adds a new photo)
+  const ugcVideoInputRef = useRef(null);
+  // Id of the photo/video being replaced (null = the upload adds a new item)
   const ugcReplaceIdRef = useRef(null);
 
   const openUgcFilePicker = (replaceId = null) => {
     ugcReplaceIdRef.current = replaceId;
     ugcInputRef.current?.click();
+  };
+
+  const openUgcVideoPicker = (replaceId = null) => {
+    ugcReplaceIdRef.current = replaceId;
+    ugcVideoInputRef.current?.click();
   };
 
   const saveSection = (section, value, label) => {
@@ -464,6 +470,36 @@ export const HomepageManagerPage = () => {
         });
       })
       .catch((err) => addToast({ type: 'error', title: 'Upload Failed', message: err.message }));
+    e.target.value = '';
+  };
+
+  const handleUgcVideoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const replaceId = ugcReplaceIdRef.current;
+    const body = new FormData();
+    body.append('file', file);
+    try {
+      const res = await fetch('/api/uploads/media', { method: 'POST', body });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || `Upload failed (${res.status})`);
+      }
+      const { url } = await res.json();
+      setUgcForm((prev) => ({
+        ...prev,
+        images: replaceId
+          ? (prev.images || []).map((img) => (img.id === replaceId ? { ...img, video: url, mediaType: 'reel' } : img))
+          : [...(prev.images || []), { id: `ugc-${Date.now()}`, mediaType: 'reel', video: url, image: '', link: '', alt: '', active: true }]
+      }));
+      addToast({
+        type: 'success',
+        title: replaceId ? 'Video Changed' : 'Video Uploaded',
+        message: 'Click Save Instagram Grid to publish it.'
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Upload Failed', message: err.message });
+    }
     e.target.value = '';
   };
 
@@ -1710,7 +1746,15 @@ export const HomepageManagerPage = () => {
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <p className="font-semibold text-stone-700 dark:text-stone-300">Posts &amp; Reels ({(ugcForm.images || []).length})</p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openUgcVideoPicker()}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-deep hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all active:scale-95"
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Upload Video (MP4)</span>
+              </button>
               <button
                 type="button"
                 onClick={() => addUgcPostOrReel('reel')}
@@ -1722,13 +1766,14 @@ export const HomepageManagerPage = () => {
               <button
                 type="button"
                 onClick={() => openUgcFilePicker()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-deep hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-emerald-500 text-xs font-semibold transition-all active:scale-95"
               >
                 <UploadCloud className="w-3.5 h-3.5" />
                 <span>Upload Photo</span>
               </button>
             </div>
             <input type="file" ref={ugcInputRef} onChange={handleUgcUpload} accept="image/*" className="hidden" />
+            <input type="file" ref={ugcVideoInputRef} onChange={handleUgcVideoUpload} accept="video/mp4,video/webm,video/quicktime" className="hidden" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -1736,7 +1781,18 @@ export const HomepageManagerPage = () => {
               const detectedType = img.mediaType || (/\/reel(s)?\//i.test(img.link || '') ? 'reel' : 'post');
               return (
               <div key={img.id} className="rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden bg-white dark:bg-stone-900">
-                {img.image ? (
+                {img.video ? (
+                  <div className="relative h-44 bg-black">
+                    <video src={img.video} controls playsInline preload="metadata" className="w-full h-full object-contain" />
+                    <button
+                      type="button"
+                      onClick={() => openUgcVideoPicker(img.id)}
+                      className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] font-semibold hover:bg-black"
+                    >
+                      Change Video
+                    </button>
+                  </div>
+                ) : img.image ? (
                   <div className="relative">
                     <button
                       type="button"
