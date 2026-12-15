@@ -87,7 +87,7 @@ export const ProductCard = ({ product }) => {
           <img
             src={isHovered && product.images[1] ? product.images[1] : product.images[0]}
             alt={product.title}
-            className={`w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-108 ${
+            className={`w-full h-full object-contain transition-transform duration-700 ease-out group-hover:scale-108 ${
               isProductSoldOut ? 'grayscale-[40%]' : ''
             }`}
             loading="lazy"

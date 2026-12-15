@@ -121,7 +121,7 @@ export const WhatsAppPopup = () => {
                     src={popup.image}
                     alt="Chat with us on WhatsApp"
                     onError={close}
-                    className="block w-full h-full object-cover select-none"
+                    className="block w-full h-full object-contain select-none"
                     draggable={false}
                   />
                   {/* a little depth at the bottom of the photo */}

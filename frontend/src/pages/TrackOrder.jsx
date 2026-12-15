@@ -202,7 +202,7 @@ export const TrackOrder = () => {
             <div className="space-y-2">
               {orderDetails.items.map((it, idx) => (
                 <div key={idx} className="flex items-center gap-3 p-2 rounded-2xl bg-ivory border border-emerald-soft/60">
-                  <img src={it.image} alt="" className="w-12 h-12 object-cover rounded-xl" />
+                  <img src={it.image} alt="" className="w-12 h-12 object-contain rounded-xl" />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-ink truncate">{it.title}</p>
                     <p className="text-[11px] text-muted">Quantity: {it.quantity}</p>

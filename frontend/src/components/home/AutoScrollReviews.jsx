@@ -70,7 +70,7 @@ export const AutoScrollReviews = ({ heading, subheading, reviews = [] }) => {
                     <img
                       src={rev.avatar}
                       alt={rev.author}
-                      className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover shadow-xs border border-stone-200/80"
+                      className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-contain shadow-xs border border-stone-200/80"
                       loading="lazy"
                     />
                   )}

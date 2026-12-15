@@ -143,7 +143,7 @@ export const Cart = () => {
                   <img
                     src={item.image}
                     alt={item.title}
-                    className="w-18 h-18 w-[76px] h-[76px] object-cover rounded-2xl border border-emerald-soft shrink-0"
+                    className="w-18 h-18 w-[76px] h-[76px] object-contain rounded-2xl border border-emerald-soft shrink-0"
                   />
                   <div>
                     <h3 className="font-serif font-bold text-sm sm:text-base text-ink line-clamp-1">

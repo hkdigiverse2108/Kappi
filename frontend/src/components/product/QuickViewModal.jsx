@@ -74,7 +74,7 @@ export const QuickViewModal = () => {
               <img
                 src={product.images[selectedImageIndex] || product.images[0]}
                 alt={product.title}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             </div>
             {/* Thumbnails */}
@@ -87,7 +87,7 @@ export const QuickViewModal = () => {
                     selectedImageIndex === idx ? 'border-emerald shadow-sm' : 'border-transparent opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <img src={img} alt="" className="w-full h-full object-contain" />
                 </button>
               ))}
             </div>

@@ -76,7 +76,7 @@ export const Guides = () => {
               <img
                 src={guide.image}
                 alt={guide.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
               />
               <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-emerald-deep text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
                 {guide.category}

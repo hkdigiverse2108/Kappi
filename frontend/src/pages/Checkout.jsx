@@ -737,7 +737,7 @@ export const Checkout = () => {
                 {items.map((it) => (
                   <div key={it.id} className="flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <img src={it.image} alt="" className="w-12 h-12 object-cover rounded-xl border border-emerald-soft shrink-0" />
+                      <img src={it.image} alt="" className="w-12 h-12 object-contain rounded-xl border border-emerald-soft shrink-0" />
                       <div className="min-w-0">
                         <p className="font-bold text-ink truncate">{it.title}</p>
                         <p className="text-[11px] text-muted">{it.variantName} (Qty: {it.quantity})</p>

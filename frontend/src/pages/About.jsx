@@ -84,7 +84,7 @@ export const About = () => {
                 <img
                   src={storyImage}
                   alt={storyImageAlt || storyHeading}
-                  className="w-full h-80 object-cover"
+                  className="w-full h-80 object-contain"
                 />
               </div>
             )}

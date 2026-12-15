@@ -87,7 +87,7 @@ export const BeforeAfterSlider = () => {
           <img
             src={currentExample.after}
             alt={`${currentExample.surface} After KAPEE Clean`}
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            className="absolute inset-0 w-full h-full object-contain pointer-events-none"
           />
 
           {/* BEFORE Image (Clipped overlay) */}
@@ -98,7 +98,7 @@ export const BeforeAfterSlider = () => {
             <img
               src={currentExample.before}
               alt={`${currentExample.surface} Before KAPEE Clean`}
-              className="absolute inset-0 w-full h-full object-cover max-w-none pointer-events-none"
+              className="absolute inset-0 w-full h-full object-contain max-w-none pointer-events-none"
               style={{
                 width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%',
                 height: '100%'

@@ -374,7 +374,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 <img
                   src={product.images[selectedImageIndex] || product.images[0]}
                   alt={product.title}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
                 />
 
                 {/* Discount badge — top left */}
@@ -934,7 +934,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 {/* Current product (This item) */}
                 <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-soft/25 border-2 border-emerald/30 flex-1 min-w-0 transition-all">
                   <div className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-white border border-gray-200 shrink-0 shadow-2xs">
-                    <img src={product.images[0]} alt={product.title} className="w-full h-full object-cover" />
+                    <img src={product.images[0]} alt={product.title} className="w-full h-full object-contain" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <span className="text-[10px] font-bold text-emerald bg-white px-2 py-0.5 rounded-full border border-emerald/20 inline-block">This Item</span>
@@ -962,7 +962,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                         : 'bg-gray-50/70 border-gray-200 opacity-60'
                     }`}>
                       <div className={`w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-xl overflow-hidden border shrink-0 shadow-2xs ${fbtSelected[idx] ? 'border-emerald/30 bg-white' : 'border-gray-200 bg-gray-100'}`}>
-                        <img src={c.images[0]} alt={c.title} className={`w-full h-full object-cover transition-opacity ${fbtSelected[idx] ? 'opacity-100' : 'opacity-40'}`} />
+                        <img src={c.images[0]} alt={c.title} className={`w-full h-full object-contain transition-opacity ${fbtSelected[idx] ? 'opacity-100' : 'opacity-40'}`} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className={`text-xs sm:text-sm font-bold line-clamp-2 leading-snug ${fbtSelected[idx] ? 'text-ink' : 'text-muted'}`} title={c.title}>{c.title}</p>
@@ -1087,7 +1087,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                     <img
                       src={photo.src}
                       alt={`Photo by ${photo.author}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                       loading="lazy"
                     />
 
@@ -1189,7 +1189,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                       }}
                       className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-gray-200 hover:border-emerald transition-colors"
                     >
-                      <img src={src} alt={`Photo by ${rev.author}`} className="w-full h-full object-cover" loading="lazy" />
+                      <img src={src} alt={`Photo by ${rev.author}`} className="w-full h-full object-contain" loading="lazy" />
                     </button>
                   ))}
                 </div>

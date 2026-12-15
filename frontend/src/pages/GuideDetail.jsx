@@ -105,7 +105,7 @@ export const GuideDetail = () => {
         <img
           src={guide.image}
           alt={guide.title}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain"
         />
       </div>
 
@@ -127,7 +127,7 @@ export const GuideDetail = () => {
           <img
             src={relatedProduct.images[0]}
             alt=""
-            className="w-18 h-18 w-[72px] h-[72px] object-cover rounded-2xl border border-emerald-soft"
+            className="w-18 h-18 w-[72px] h-[72px] object-contain rounded-2xl border border-emerald-soft"
           />
           <div>
             <span className="text-[10px] uppercase font-bold text-emerald">Recommended Tool for This Hack</span>

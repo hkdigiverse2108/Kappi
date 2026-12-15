@@ -191,7 +191,7 @@ export const CartDrawer = () => {
                     {products.filter((p) => !isOutOfStock(p)).slice(0, 2).map((p) => (
                       <div key={p.id} className="flex items-center justify-between p-2 rounded-xl bg-ivory border border-emerald-soft/50">
                         <div className="flex items-center gap-2.5">
-                          <img src={p.images[0]} alt={p.title} className="w-11 h-11 object-cover rounded-lg" />
+                          <img src={p.images[0]} alt={p.title} className="w-11 h-11 object-contain rounded-lg" />
                           <div>
                             <div className="text-xs font-bold text-ink line-clamp-1">{p.title}</div>
                             <div className="text-xs font-bold text-emerald-deep">₹{p.basePrice}</div>
@@ -222,7 +222,7 @@ export const CartDrawer = () => {
                     <img
                       src={item.image}
                       alt={item.title}
-                      className="w-18 h-18 w-[72px] h-[72px] object-cover rounded-xl border border-emerald-soft/50 shrink-0"
+                      className="w-18 h-18 w-[72px] h-[72px] object-contain rounded-xl border border-emerald-soft/50 shrink-0"
                     />
 
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
@@ -321,7 +321,7 @@ export const CartDrawer = () => {
                           className="flex items-center justify-between p-2 rounded-xl bg-white border border-emerald-soft/60"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <img src={u.images[0]} alt={u.title} className="w-10 h-10 object-cover rounded-lg shrink-0" />
+                            <img src={u.images[0]} alt={u.title} className="w-10 h-10 object-contain rounded-lg shrink-0" />
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-ink truncate">{u.title}</p>
                               <p className="text-xs font-bold text-emerald-deep">₹{u.basePrice}</p>

@@ -79,7 +79,7 @@ export const HeroCarousel = ({ slides, interval = 5 }) => {
               <img
                 src={slide.image}
                 alt={slide.altText || ''}
-                className="w-full h-auto max-h-[calc(100vh-106px)] block object-cover object-center"
+                className="w-full h-auto max-h-[calc(100vh-106px)] block object-contain object-center"
                 fetchPriority={i === 0 ? 'high' : 'auto'}
                 loading={i === 0 ? 'eager' : 'lazy'}
               />

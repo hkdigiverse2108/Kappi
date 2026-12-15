@@ -191,7 +191,7 @@ export const BeforeAfterSlider = ({ product, defaultPosition = 50 }) => {
         <img
           src={currentSurface.after}
           alt={`Clean ${currentSurface.title}`}
-          className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-300"
           loading="eager"
         />
 
@@ -205,7 +205,7 @@ export const BeforeAfterSlider = ({ product, defaultPosition = 50 }) => {
           <img
             src={currentSurface.before}
             alt={`Dirty ${currentSurface.title} before cleaning`}
-            className="w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+            className="w-full h-full object-contain pointer-events-none transition-opacity duration-300"
             loading="eager"
           />
         </div>

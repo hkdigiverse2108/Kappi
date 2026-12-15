@@ -332,7 +332,7 @@ export const Account = () => {
                       <div className="space-y-2">
                         {order.items.map((it, idx) => (
                           <div key={idx} className="flex items-center gap-3">
-                            <img src={it.image} alt="" className="w-12 h-12 object-cover rounded-xl border border-emerald-soft" />
+                            <img src={it.image} alt="" className="w-12 h-12 object-contain rounded-xl border border-emerald-soft" />
                             <div>
                               <p className="text-xs font-bold text-ink">{it.title}</p>
                               <p className="text-[11px] text-muted">Qty: {it.quantity} • ₹{it.price}</p>

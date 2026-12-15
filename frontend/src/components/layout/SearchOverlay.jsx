@@ -134,7 +134,7 @@ export const SearchOverlay = () => {
                       <img
                         src={prod.images[0]}
                         alt={prod.title}
-                        className="w-14 h-14 object-cover rounded-lg shrink-0 border border-emerald-soft"
+                        className="w-14 h-14 object-contain rounded-lg shrink-0 border border-emerald-soft"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-semibold text-ink line-clamp-1 group-hover:text-emerald">
