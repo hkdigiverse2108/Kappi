@@ -109,18 +109,25 @@ export const Home = () => {
     });
   };
 
-  // Detect when user clicks inside a different Instagram iframe so the previous one stops
+  // Detect when user clicks inside a different Instagram iframe so the previous one stops.
+  // Polling document.activeElement handles direct iframe-to-iframe clicks where window.blur does not re-fire.
   useEffect(() => {
     if (!hasInstaMedia) return undefined;
-    const onBlur = () => {
-      setTimeout(() => {
-        const activeEl = document.activeElement;
-        const matched = Object.entries(iframeRefs.current).find(([, el]) => el && el === activeEl);
-        if (matched) activateMedia(matched[0]);
-      }, 0);
+    let lastFocusedIframe = null;
+    const syncFocusedIframe = () => {
+      const activeEl = document.activeElement;
+      if (activeEl === lastFocusedIframe) return;
+      lastFocusedIframe = activeEl;
+      const matched = Object.entries(iframeRefs.current).find(([, el]) => el && el === activeEl);
+      if (matched) activateMedia(matched[0]);
     };
+    const onBlur = () => setTimeout(syncFocusedIframe, 0);
     window.addEventListener('blur', onBlur);
-    return () => window.removeEventListener('blur', onBlur);
+    const interval = setInterval(syncFocusedIframe, 200);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      clearInterval(interval);
+    };
   }, [hasInstaMedia]);
 
   const isSectionVisible = (sectionId) => {
@@ -500,14 +507,14 @@ export const Home = () => {
                   const resetCount = embedResetKey[itemId] || 0;
                   return (
                     <StaggerItem key={itemId}>
-                      <div className="relative rounded-2xl overflow-hidden shadow-xs border border-emerald-soft bg-black aspect-[9/16]">
+                      <div className="relative rounded-2xl overflow-hidden shadow-xs border border-emerald-soft bg-black h-[300px] sm:h-[325px]">
                         <iframe
                           key={`${itemId}-${resetCount}`}
                           ref={(el) => { iframeRefs.current[itemId] = el; }}
                           src={embedUrl}
                           title={item.alt || `Instagram ${item.mediaType || 'reel'}`}
                           scrolling="no"
-                          className="w-full border-0 -mt-[54px] h-[calc(100%+185px)]"
+                          className="absolute left-0 -top-[54px] w-full h-[600px] border-0"
                           loading="lazy"
                           allow="autoplay; encrypted-media"
                           allowFullScreen
