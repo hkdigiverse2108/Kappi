@@ -4,6 +4,7 @@ from app.repository import coupon as coupon_repo
 from app.repository import product as product_repo
 from app.repository import review as review_repo
 from app.services import home as home_service
+from app.utils.file_storage import materialize_data_urls
 
 
 async def with_review_stats(db, products: list[dict]) -> list[dict]:
@@ -49,7 +50,7 @@ async def save_product(db, product_id: str, data: dict) -> dict:
     # Keep the list position of existing products; new ones go to the end
     sort_order = existing["sortOrder"] if existing and "sortOrder" in existing else await product_repo.get_max_sort_order(db) + 1
     # rating / reviewCount are worked out from the reviews, never stored on the product
-    data = {k: v for k, v in data.items() if k not in ("rating", "reviewCount")}
+    data = materialize_data_urls({k: v for k, v in data.items() if k not in ("rating", "reviewCount")})
     # The admin only sets the stock on purpose (a different number than the one they loaded); any other
     # edit keeps the live stock, which orders may have lowered since
     stock_loaded = data.pop("stockLoaded", None)

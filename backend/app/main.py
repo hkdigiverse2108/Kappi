@@ -26,7 +26,7 @@ from app.services.our_story import ensure_our_story_content
 from app.services.footer import ensure_footer_content
 from app.services.announcement import ensure_announcement_content
 from app.services.home import ensure_shop_seo_content
-from app.utils.file_storage import UPLOADS_DIR
+from app.utils.file_storage import UPLOADS_DIR, migrate_base64_images
 from app.services import page_seo as page_seo_service
 from app.services.seo_html import inject_seo
 from app.controllers.home import router as home_router
@@ -73,6 +73,7 @@ async def lifespan(app: FastAPI):
     await setup_order_category_indexes(db.db)
     await setup_selloship_log_indexes(db.db)
     await setup_cart_tracking_indexes(db.db)
+    await migrate_base64_images(db.db)
     await ensure_default_order_category(db.db)
     await ensure_first_admin(db.db)
     await ensure_contact_content(db.db)

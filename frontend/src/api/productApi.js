@@ -10,8 +10,18 @@ const handleResponse = async (res) => {
   return res.json();
 };
 
-export const fetchProducts = () =>
-  fetch(PRODUCTS_URL, { credentials: 'same-origin' }).then(handleResponse);
+let inflightProducts = null;
+
+export const fetchProducts = () => {
+  if (!inflightProducts) {
+    inflightProducts = fetch(PRODUCTS_URL, { credentials: 'same-origin' })
+      .then(handleResponse)
+      .finally(() => {
+        inflightProducts = null;
+      });
+  }
+  return inflightProducts;
+};
 
 // Creates the product, or replaces it if the id already exists
 export const saveProduct = (product) =>
