@@ -1445,7 +1445,7 @@ export const ProductsPage = () => {
                     <label className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Icon</label>
                     <CustomSelect
                       value={badge.icon || 'Truck'}
-                      onChange={(val) => handleUpdateTrustBadge(idx, 'icon', val)}
+                      onChange={(_, val) => handleUpdateTrustBadge(idx, 'icon', val)}
                       options={ICON_OPTIONS}
                     />
                   </div>
@@ -1602,7 +1602,7 @@ export const ProductsPage = () => {
                     <label className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Icon</label>
                     <CustomSelect
                       value={badge.icon || 'Droplets'}
-                      onChange={(val) => handleUpdateFeatureBadge(idx, 'icon', val)}
+                      onChange={(_, val) => handleUpdateFeatureBadge(idx, 'icon', val)}
                       options={ICON_OPTIONS}
                     />
                   </div>
