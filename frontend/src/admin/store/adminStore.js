@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { useProductStore } from '../../store/useProductStore';
 import * as homeApi from '../../api/homeApi';
 import * as productApi from '../../api/productApi';
@@ -1398,62 +1398,51 @@ export const useAdminStore = create(
     }),
     {
       name: 'kapee-admin-storage',
-      // Older saves still hold reviews/customers/products/enquiries; ignore them so only backend data is shown
+      storage: createJSONStorage(() => ({
+        getItem: (name) => {
+          try {
+            return localStorage.getItem(name);
+          } catch {
+            return null;
+          }
+        },
+        setItem: (name, value) => {
+          try {
+            localStorage.setItem(name, value);
+          } catch {
+            // Clear any bloated legacy cache and retry once; never throw QuotaExceededError out of set()
+            try {
+              localStorage.removeItem(name);
+              localStorage.setItem(name, value);
+            } catch (retryErr) {
+              console.warn('Could not persist admin preferences:', retryErr);
+            }
+          }
+        },
+        removeItem: (name) => {
+          try {
+            localStorage.removeItem(name);
+          } catch {
+            // ignore
+          }
+        }
+      })),
+      // Only persist lightweight UI preferences & recent activity logs; all catalog/CMS/order data comes from the backend
       merge: (persisted, current) => {
-        // faqs / faqCategories are from before the FAQ page came from the backend (now faqPage)
-        const { orders, milestones, reviews, customers, products, combos, enquiries, subscribers, contactSection, ourStory, faqs, faqCategories, policies, footer, ...rest } =
-          persisted || {};
-        // Pages cached before they came from the backend have no formTitle / seoTitle; drop those
+        const { darkMode, sidebarCollapsed, soundEnabled, activityLogs } = persisted || {};
         return {
           ...current,
-          ...rest,
-          ...(contactSection?.formTitle !== undefined ? { contactSection } : {}),
-          ...(ourStory?.seoTitle !== undefined ? { ourStory } : {})
+          ...(typeof darkMode === 'boolean' ? { darkMode } : {}),
+          ...(typeof sidebarCollapsed === 'boolean' ? { sidebarCollapsed } : {}),
+          ...(typeof soundEnabled === 'boolean' ? { soundEnabled } : {}),
+          ...(Array.isArray(activityLogs) ? { activityLogs } : {})
         };
       },
       partialize: (state) => ({
         darkMode: state.darkMode,
         sidebarCollapsed: state.sidebarCollapsed,
         soundEnabled: state.soundEnabled,
-        // orders and products are not cached: they always come fresh from the backend (loadProducts)
-        categories: state.categories,
-        coupons: state.coupons,
-        // reviews are not cached: they always come fresh from the backend (loadReviews)
-        // FAQ page cache (refreshed from the backend on every visit)
-        faqPage: state.faqPage,
-        deliveryPartners: state.deliveryPartners,
-        paymentGateways: state.paymentGateways,
-        delhiveryConfig: state.delhiveryConfig,
-        razorpayConfig: state.razorpayConfig,
-        heroSlides: state.heroSlides,
-        // Home content cache (refreshed from the backend on every visit)
-        seo: state.seo,
-        heroBanner: state.heroBanner,
-        trustSection: state.trustSection,
-        trustPillars: state.trustPillars,
-        bestSellersSection: state.bestSellersSection,
-        beforeAfterSettings: state.beforeAfterSettings,
-        howItWorksHeader: state.howItWorksHeader,
-        howItWorksSteps: state.howItWorksSteps,
-        reviewsSection: state.reviewsSection,
-        comparisonTable: state.comparisonTable,
-        ugcSection: state.ugcSection,
-        homepageSections: state.homepageSections,
-        shopSeo: state.shopSeo,
-        homeBestSellers: state.homeBestSellers,
-        homeFeaturedReviews: state.homeFeaturedReviews,
-        // subscribers are not cached: they always come fresh from the backend (loadSubscribers)
-        // enquiries are not cached: they always come fresh from the backend (loadEnquiries)
-        // Contact page cache (refreshed from the backend on every visit)
-        contactSection: state.contactSection,
-        // Our Story page cache (refreshed from the backend on every visit)
-        ourStory: state.ourStory,
-        // policies are not cached: they always come fresh from the backend (loadPolicies)
-        // footer is not cached: it always comes fresh from the backend (loadFooter)
-        // paymentSettings is not cached: checkout must never offer an option that was switched off
-        // Announcement ticker cache (refreshed from the backend on every visit)
-        announcementBar: state.announcementBar,
-        activityLogs: state.activityLogs
+        activityLogs: (state.activityLogs || []).slice(0, 50)
       })
     }
   )

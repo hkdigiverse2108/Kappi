@@ -2004,15 +2004,19 @@ export const ProductsPage = () => {
         onClose={() => setDeleteConfirmOpen(false)}
         title="Delete Item"
         message={`Are you sure you want to delete this item? It will be removed from storefront displays.`}
-        onConfirm={() => {
-          if (deleteTarget.item) {
-            deleteProduct(deleteTarget.item.id);
+        onConfirm={async () => {
+          const target = deleteTarget.item;
+          setDeleteConfirmOpen(false);
+          if (!target) return;
+          try {
+            await deleteProduct(target.id);
             addToast({
               type: 'info',
               title: 'Item Deleted',
-              message: `Deleted ${deleteTarget.item.title || 'item'}.`,
-              onUndo: () => addProduct(deleteTarget.item)
+              message: `Deleted ${target.title || 'item'}.`
             });
+          } catch {
+            // adminStore.syncProduct already rolled back state and showed the error toast
           }
         }}
       />
