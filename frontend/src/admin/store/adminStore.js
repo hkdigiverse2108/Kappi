@@ -358,21 +358,27 @@ export const useAdminStore = create(
           console.error('Failed to load products:', err);
         }
       },
-      syncProduct: (request, title) => {
-        request
-          .then(() => {
-            get().loadProducts();
-            get().loadHomeContent();
-            // The website catalogue shows the change without a page reload
-            useProductStore.getState().loadProducts();
-          })
-          .catch((err) => {
-            get().addToast({ type: 'error', title: 'Save Failed', message: `Could not save "${title}": ${err.message}` });
-          });
+      syncProduct: async (request, title, previousProducts) => {
+        try {
+          const saved = await request;
+          await get().loadProducts();
+          get().loadHomeContent();
+          // The website catalogue shows the change without a page reload
+          useProductStore.getState().loadProducts();
+          return saved;
+        } catch (err) {
+          if (previousProducts) {
+            set({ products: previousProducts });
+          } else {
+            await get().loadProducts();
+          }
+          get().addToast({ type: 'error', title: 'Save Failed', message: `Could not save "${title}": ${err.message}` });
+          throw err;
+        }
       },
-      addProduct: (prod) => {
+      addProduct: async (prod) => {
         const id = `prod-${Date.now()}`;
-        const baseSlug = prod.slug || prod.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const baseSlug = (prod.slug || prod.title || 'product').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || id;
         // Slugs must be unique (e.g. when duplicating a product)
         const slug = get().products.some((p) => p.slug === baseSlug) ? `${baseSlug}-${id.slice(5)}` : baseSlug;
         const newProduct = withBadges({
@@ -388,30 +394,39 @@ export const useAdminStore = create(
           baseMrp: Number(prod.baseMrp) || 399,
           images: prod.images?.length ? prod.images : ['/products/magic_eraser.jpg']
         });
-        set((state) => ({ products: [newProduct, ...state.products] }));
-        get().syncProduct(productApi.saveProduct(newProduct), newProduct.title);
+        const previousProducts = get().products;
+        set({ products: [newProduct, ...previousProducts] });
+        const saved = await get().syncProduct(productApi.saveProduct(newProduct), newProduct.title, previousProducts);
         get().logActivity('Products', `Created new product "${newProduct.title}"`);
+        return saved;
       },
-      updateProduct: (id, updates) => {
+      updateProduct: async (id, updates) => {
         // stockLoaded (the stock the admin saw) only goes to the backend, so it can tell whether the admin changed the
         // stock on purpose; it is not kept on the product
         const { stockLoaded, ...fields } = updates;
         if ('stock' in fields) {
           fields.stock = fields.stock === '' || fields.stock == null ? null : Math.max(0, Math.floor(Number(fields.stock)) || 0);
         }
-        set((state) => ({
-          products: state.products.map((p) => (p.id === id ? withBadges({ ...p, ...fields }) : p))
-        }));
+        const previousProducts = get().products;
+        set({
+          products: previousProducts.map((p) => (p.id === id ? withBadges({ ...p, ...fields }) : p))
+        });
         const product = get().products.find((p) => p.id === id);
         if (product) {
-          get().syncProduct(productApi.saveProduct(stockLoaded === undefined ? product : { ...product, stockLoaded }), product.title);
+          const saved = await get().syncProduct(
+            productApi.saveProduct(stockLoaded === undefined ? product : { ...product, stockLoaded }),
+            product.title,
+            previousProducts
+          );
+          get().logActivity('Products', `Updated product details for ID: ${id}`);
+          return saved;
         }
-        get().logActivity('Products', `Updated product details for ID: ${id}`);
       },
-      deleteProduct: (id) => {
-        const target = get().products.find((p) => p.id === id);
-        set((state) => ({ products: state.products.filter((p) => p.id !== id) }));
-        get().syncProduct(productApi.deleteProduct(id), target?.title || id);
+      deleteProduct: async (id) => {
+        const previousProducts = get().products;
+        const target = previousProducts.find((p) => p.id === id);
+        set({ products: previousProducts.filter((p) => p.id !== id) });
+        await get().syncProduct(productApi.deleteProduct(id), target?.title || id, previousProducts);
         get().logActivity('Products', `Deleted product: ${target?.title || id}`);
       },
 

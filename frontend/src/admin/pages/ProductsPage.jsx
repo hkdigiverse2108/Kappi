@@ -43,6 +43,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
+import { uploadProductImage } from '../../api/productApi';
 import { DataTable } from '../components/common/DataTable';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { SideDrawer } from '../components/common/SideDrawer';
@@ -144,6 +145,7 @@ export const defaultProductEcoNote = '100% chemical-free, biodegradable paper pa
 export const ProductsPage = () => {
   const {
     products,
+    loadProducts,
     addProduct,
     updateProduct,
     deleteProduct,
@@ -155,6 +157,7 @@ export const ProductsPage = () => {
   } = useAdminStore();
 
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
+  const [savingProduct, setSavingProduct] = useState(false);
   
   // Product Drawer State
   const [productDrawerOpen, setProductDrawerOpen] = useState(false);
@@ -320,33 +323,30 @@ export const ProductsPage = () => {
     setProductForm({ ...productForm, featureBadges: list });
   };
 
-  // Multiple Product Images Handlers
-  const handleUploadMultipleImages = (e) => {
+  // Multiple Product Images Handlers (uploads to /api/uploads so product JSON stays small)
+  const handleUploadMultipleImages = async (e) => {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    let loadedCount = 0;
-    const newImages = [];
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        newImages.push(event.target.result);
-        loadedCount++;
-        if (loadedCount === files.length) {
-          const currentImages = productForm.images || [];
-          setProductForm({
-            ...productForm,
-            images: [...currentImages, ...newImages]
-          });
-          addToast({
-            type: 'success',
-            title: 'Images Uploaded',
-            message: `Added ${files.length} new product image${files.length > 1 ? 's' : ''}.`
-          });
-        }
-      };
-      reader.readAsDataURL(file);
-    });
     e.target.value = '';
+    if (!files.length) return;
+    try {
+      const uploaded = await Promise.all(files.map((file) => uploadProductImage(file)));
+      const newUrls = uploaded.map((res) => res.url).filter(Boolean);
+      setProductForm((prev) => ({
+        ...prev,
+        images: [...(prev.images || []), ...newUrls]
+      }));
+      addToast({
+        type: 'success',
+        title: 'Images Uploaded',
+        message: `Added ${newUrls.length} new product image${newUrls.length > 1 ? 's' : ''}.`
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Image Upload Failed',
+        message: err.message || 'Could not upload product image.'
+      });
+    }
   };
 
   const handleRemoveImage = (index) =>
@@ -396,22 +396,29 @@ export const ProductsPage = () => {
     setProductForm({ ...productForm, images: current });
   };
 
-  const handleReplaceImage = (index, e) => {
+  const handleReplaceImage = async (index, e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const current = [...(productForm.images || [])];
-      current[index] = event.target.result;
-      setProductForm({ ...productForm, images: current });
+    try {
+      const { url } = await uploadProductImage(file);
+      setProductForm((prev) => {
+        const current = [...(prev.images || [])];
+        current[index] = url;
+        return { ...prev, images: current };
+      });
       addToast({
         type: 'success',
         title: 'Image Replaced',
         message: `Replaced image #${index + 1}.`
       });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Image Upload Failed',
+        message: err.message || 'Could not replace image.'
+      });
+    }
   };
 
   // Trust Badges Handlers (Image 2 - 4 Badges)
@@ -430,19 +437,25 @@ export const ProductsPage = () => {
     setProductForm({ ...productForm, beforeAfter: [current, ...list.slice(1)] });
   };
 
-  const handleUploadProductBeforeAfterSingleImage = (e, type) => {
+  const handleUploadProductBeforeAfterSingleImage = async (e, type) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      handleUpdateProductBeforeAfterSingle(type, event.target.result);
+    try {
+      const { url } = await uploadProductImage(file);
+      handleUpdateProductBeforeAfterSingle(type, url);
       addToast({
         type: 'success',
         title: 'Image Uploaded',
         message: `Updated ${type.toUpperCase()} image for this product.`
       });
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Image Upload Failed',
+        message: err.message || 'Could not upload Before/After image.'
+      });
+    }
   };
 
   // How to Use Handlers
@@ -663,24 +676,32 @@ export const ProductsPage = () => {
     });
   };
 
-  const handleSaveProduct = (e) => {
+  const handleSaveProduct = async (e) => {
     e.preventDefault();
-    if (!productForm.title) {
+    if (savingProduct) return;
+    if (!productForm.title?.trim()) {
       addToast({ type: 'error', title: 'Title required', message: 'Please enter a product title.' });
       return;
     }
 
     const data = productForm;
-
-    if (editingProduct) {
-      updateProduct(editingProduct.id, data);
-      addToast({ type: 'success', title: 'Product Updated', message: `Saved changes to "${productForm.title}".` });
-    } else {
-      addProduct(data);
-      triggerKapeeCelebration();
-      addToast({ type: 'success', title: 'Product Published', message: `Created "${productForm.title}".` });
+    setSavingProduct(true);
+    try {
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, data);
+        addToast({ type: 'success', title: 'Product Updated', message: `Saved changes to "${productForm.title}".` });
+      } else {
+        await addProduct(data);
+        triggerKapeeCelebration();
+        addToast({ type: 'success', title: 'Product Published', message: `Created "${productForm.title}".` });
+      }
+      setProductDrawerOpen(false);
+    } catch {
+      // adminStore.syncProduct already rolled back state and displayed the Save Failed error toast;
+      // keep the drawer open so the admin does not lose their entered details.
+    } finally {
+      setSavingProduct(false);
     }
-    setProductDrawerOpen(false);
   };
 
   // Product Table columns
@@ -848,18 +869,18 @@ export const ProductsPage = () => {
 
           <button
             type="button"
-            onClick={() => {
-              triggerKapeeCelebration();
+            onClick={async () => {
+              await loadProducts();
               addToast({
                 type: 'success',
-                title: 'Products Saved',
-                message: 'Product catalog, pricing tiers, and stock counts saved.'
+                title: 'Catalog Synced',
+                message: `Synced ${useAdminStore.getState().products.length} product(s) from database.`
               });
             }}
             className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-deep hover:bg-emerald-800 text-white shadow-md hover:shadow-lg transition-all active:scale-95 whitespace-nowrap"
           >
             <Save className="w-4 h-4" />
-            <span>Save Catalog</span>
+            <span>Sync Catalog</span>
           </button>
 
           <button
@@ -984,10 +1005,11 @@ export const ProductsPage = () => {
             </button>
             <button
               type="button"
+              disabled={savingProduct}
               onClick={handleSaveProduct}
-              className="px-4 py-2 text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white rounded-xl shadow-sm"
+              className="px-4 py-2 text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl shadow-sm"
             >
-              Save & Publish Product
+              {savingProduct ? 'Saving...' : 'Save & Publish Product'}
             </button>
           </div>
         }

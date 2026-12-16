@@ -10,18 +10,33 @@ const handleResponse = async (res) => {
   return res.json();
 };
 
-export const fetchProducts = () => fetch(PRODUCTS_URL).then(handleResponse);
+export const fetchProducts = () =>
+  fetch(PRODUCTS_URL, { credentials: 'same-origin' }).then(handleResponse);
 
 // Creates the product, or replaces it if the id already exists
 export const saveProduct = (product) =>
   fetch(`${PRODUCTS_URL}/${encodeURIComponent(product.id)}`, {
     method: 'PUT',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(product)
   }).then(handleResponse);
 
 export const deleteProduct = (id) =>
-  fetch(`${PRODUCTS_URL}/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(handleResponse);
+  fetch(`${PRODUCTS_URL}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin'
+  }).then(handleResponse);
+
+export const uploadProductImage = (file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return fetch('/api/uploads', {
+    method: 'POST',
+    credentials: 'same-origin',
+    body: form
+  }).then(handleResponse);
+};
 
 // Product page data: product (by slug or id), its reviews, active coupons,
 // "Frequently Bought Together" and "You May Also Like" products
