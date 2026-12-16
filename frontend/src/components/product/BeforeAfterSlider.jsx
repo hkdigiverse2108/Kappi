@@ -191,7 +191,7 @@ export const BeforeAfterSlider = ({ product, defaultPosition = 50 }) => {
         <img
           src={currentSurface.after}
           alt={`Clean ${currentSurface.title}`}
-          className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-300"
           loading="eager"
         />
 
@@ -205,7 +205,7 @@ export const BeforeAfterSlider = ({ product, defaultPosition = 50 }) => {
           <img
             src={currentSurface.before}
             alt={`Dirty ${currentSurface.title} before cleaning`}
-            className="w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+            className="w-full h-full object-contain pointer-events-none transition-opacity duration-300"
             loading="eager"
           />
         </div>
@@ -226,20 +226,6 @@ export const BeforeAfterSlider = ({ product, defaultPosition = 50 }) => {
           <span className="w-[1.5px] h-3.5 bg-white/90 rounded-full"></span>
           <span className="w-[1.5px] h-3.5 bg-white/90 rounded-full"></span>
           <span className="w-[1.5px] h-3.5 bg-white/90 rounded-full"></span>
-        </div>
-
-        {/* Before Badge */}
-        <div className="absolute top-3 left-3 z-20 pointer-events-none">
-          <span className="inline-block bg-[#0f6b63] text-white font-bold text-xs sm:text-sm px-2.5 py-1 rounded-md shadow-sm">
-            Before
-          </span>
-        </div>
-
-        {/* After Badge */}
-        <div className="absolute top-3 right-3 z-20 pointer-events-none">
-          <span className="inline-block bg-[#0f6b63] text-white font-bold text-xs sm:text-sm px-2.5 py-1 rounded-md shadow-sm">
-            After
-          </span>
         </div>
       </div>
       )}
