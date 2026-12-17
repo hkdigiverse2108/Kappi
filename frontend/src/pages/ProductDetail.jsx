@@ -16,6 +16,8 @@ import {
   Sparkles,
   Copy,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Flame,
   Play,
@@ -361,41 +363,97 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
               </div>
 
               {/* Main Product Image / Video — square on mobile, portrait 4/5 card on sm+ */}
+              {(() => {
+                const hasVideo = Boolean(product.videoUrl?.trim());
+                const totalSlides = product.images.length + (hasVideo ? 1 : 0);
+                const currentSlideIndex = showMainVideo && hasVideo ? product.images.length : selectedImageIndex;
+                const canGoPrev = currentSlideIndex > 0;
+                const canGoNext = currentSlideIndex < totalSlides - 1;
+                const goToSlide = (targetIdx) => {
+                  if (hasVideo && targetIdx === product.images.length) {
+                    setShowMainVideo(true);
+                  } else {
+                    setShowMainVideo(false);
+                    setSelectedImageIndex(targetIdx);
+                  }
+                };
+                return (
               <div
                 onClick={() => {
-                  if (showMainVideo && product.videoUrl?.trim()) return;
+                  if (showMainVideo && hasVideo) return;
                   setLightboxImage(product.images[selectedImageIndex] || product.images[0]);
                   setLightboxOpen(true);
                 }}
                 className={`w-full flex-1 aspect-square sm:aspect-[4/5] sm:min-h-[520px] sm:max-h-[660px] rounded-2xl overflow-hidden group relative ${
-                  showMainVideo && product.videoUrl?.trim() ? 'bg-black' : 'cursor-zoom-in'
+                  showMainVideo && hasVideo ? 'bg-black' : 'cursor-zoom-in'
                 }`}
               >
-                {showMainVideo && product.videoUrl?.trim() ? (
-                  /youtube\.com|youtu\.be|vimeo\.com/.test(product.videoUrl) ? (
-                    <iframe
-                      src={toEmbedUrl(product.videoUrl)}
-                      title={`${product.title} video`}
-                      allow="autoplay; encrypted-media; picture-in-picture"
-                      allowFullScreen
-                      className="w-full h-full border-0 bg-black"
-                    />
-                  ) : (
-                    <video
-                      src={product.videoUrl}
-                      controls
-                      autoPlay
-                      playsInline
-                      className="w-full h-full object-contain bg-black"
-                    />
-                  )
-                ) : (
-                  <img
-                    src={product.images[selectedImageIndex] || product.images[0]}
-                    alt={product.title}
-                    className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
-                  />
+                {canGoPrev && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToSlide(currentSlideIndex - 1);
+                    }}
+                    aria-label="Previous media"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-ink shadow-md flex items-center justify-center transition-all active:scale-95"
+                  >
+                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </button>
                 )}
+
+                {canGoNext && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToSlide(currentSlideIndex + 1);
+                    }}
+                    aria-label="Next media"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-ink shadow-md flex items-center justify-center transition-all active:scale-95"
+                  >
+                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </button>
+                )}
+                {/* Smooth Horizontal Slide Track for Photos + Optional Video */}
+                <div
+                  className="flex w-full h-full transition-transform duration-300 ease-out"
+                  style={{ transform: `translateX(-${currentSlideIndex * 100}%)` }}
+                >
+                  {product.images.map((img, idx) => (
+                    <div key={idx} className="w-full h-full shrink-0 overflow-hidden">
+                      <img
+                        src={img}
+                        alt={idx === 0 ? product.title : `${product.title} ${idx + 1}`}
+                        className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
+                  ))}
+
+                  {hasVideo && (
+                    <div className="w-full h-full shrink-0 bg-black flex items-center justify-center">
+                      {showMainVideo ? (
+                        /youtube\.com|youtu\.be|vimeo\.com/.test(product.videoUrl) ? (
+                          <iframe
+                            src={toEmbedUrl(product.videoUrl)}
+                            title={`${product.title} video`}
+                            allow="autoplay; encrypted-media; picture-in-picture"
+                            allowFullScreen
+                            className="w-full h-full border-0 bg-black"
+                          />
+                        ) : (
+                          <video
+                            src={product.videoUrl}
+                            controls
+                            autoPlay
+                            playsInline
+                            className="w-full h-full object-contain bg-black"
+                          />
+                        )
+                      ) : null}
+                    </div>
+                  )}
+                </div>
 
                 {/* Discount badge — top left */}
                 {!(showMainVideo && product.videoUrl?.trim()) && (
@@ -432,6 +490,8 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                   <Eye className="w-3 h-3 text-emerald" /> Zoom
                 </button>
               </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -498,16 +558,16 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
             </div>
 
             {/* Price Block */}
-            <div className="p-4 rounded-2xl bg-[#faf7f2] border border-emerald-soft space-y-1">
-              <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-extrabold text-emerald-deep">
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-[#faf7f2] border border-emerald-soft space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:gap-3">
+                <span className="text-2xl sm:text-3xl font-extrabold text-emerald-deep leading-none">
                   ₹{selectedVariant.price}
                 </span>
-                <span className="text-base text-muted line-through">
+                <span className="text-sm sm:text-base text-muted line-through">
                   ₹{selectedVariant.mrp}
                 </span>
-                <span className="text-xs font-bold text-success bg-emerald-soft px-2.5 py-0.5 rounded-full">
-                  Save ₹{selectedVariant.savings} ({discountPercent}% OFF)
+                <span className="text-[11px] sm:text-xs font-bold text-success bg-emerald-soft px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                  Save ₹{Math.max(0, (Number(selectedVariant.mrp) || 0) - (Number(selectedVariant.price) || 0))} ({discountPercent}% OFF)
                 </span>
               </div>
               <p className="text-[11px] text-muted">Inclusive of all taxes • Free shipping on orders ₹499+</p>
@@ -548,13 +608,13 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-3.5 sm:gap-2.5 pt-2.5">
                   {product.variants.map((v, idx) => (
                     <button
                       key={v.id}
                       onClick={() => setSelectedVariantIndex(idx)}
                       disabled={!isVariantAvailable(product, v) && product.variants.some((o) => isVariantAvailable(product, o))}
-                      className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all relative flex flex-col justify-start min-w-0 ${
+                      className={`p-2.5 pt-3 sm:p-3 sm:pt-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-start min-w-0 ${
                         !isVariantAvailable(product, v) ? 'opacity-50 cursor-not-allowed ' : ''
                       }${
                         selectedVariantIndex === idx
@@ -567,7 +627,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                           BEST VALUE
                         </span>
                       )}
-                      <span className="text-xs sm:text-sm font-bold text-ink leading-tight w-full block">
+                      <span className="text-[11px] sm:text-sm font-bold text-ink leading-tight w-full block">
                         {v.name}
                       </span>
                       <div className="flex items-baseline gap-1 mt-1 leading-tight">
