@@ -53,7 +53,7 @@ export const SearchResults = () => {
           </p>
           <div className="pt-2">
             <Link to="/shop" className="btn-primary inline-flex text-xs px-6 py-3">
-              Explore All 12 Products
+              {products.length ? `Explore All ${products.length} Products` : 'Explore All Products'}
             </Link>
           </div>
         </div>

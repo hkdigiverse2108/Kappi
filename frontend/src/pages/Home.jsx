@@ -30,6 +30,7 @@ import { HousePromiseCard } from '../components/home/HousePromiseCard';
 import { HeroCarousel, getHeroSlides } from '../components/home/HeroCarousel';
 import { FadeIn, ScaleIn, StaggerContainer, StaggerItem } from '../components/common/MotionWrapper';
 import { useAdminStore } from '../admin/store/adminStore';
+import { useProductStore } from '../store/useProductStore';
 
 const getInstagramEmbedUrl = (url) => {
   if (!url) return '';
@@ -61,6 +62,7 @@ const toExternalUrl = (url) => {
 
 export const Home = () => {
   // All home content is managed in Admin > Homepage CMS and loaded from the backend (GET /api/home)
+  const activeProductsCount = useProductStore((s) => s.products.filter((p) => p.status !== 'Draft').length);
   const {
     seo,
     heroBanner,
@@ -300,7 +302,11 @@ export const Home = () => {
                   to={bestSellersSection.linkUrl || '/'}
                   className="text-xs sm:text-sm font-bold text-emerald-deep hover:text-emerald flex items-center gap-1.5 underline underline-offset-4 whitespace-nowrap shrink-0"
                 >
-                  {bestSellersSection.linkText} <ArrowRight className="w-4 h-4" />
+                  {bestSellersSection.linkText.replace(
+                    /Explore All \d+ Products/i,
+                    activeProductsCount ? `Explore All ${activeProductsCount} Products` : 'Explore All Products'
+                  )}{' '}
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
               )}
             </div>

@@ -157,7 +157,7 @@ export const ProductCard = ({ product }) => {
                       : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-emerald-300 hover:bg-stone-100'
                   }`}
                 >
-                  {getShortVariantName(v.name)}
+                  {v.name}
                 </button>
               ))}
             </div>
