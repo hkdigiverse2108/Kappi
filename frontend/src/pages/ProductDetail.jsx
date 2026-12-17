@@ -106,6 +106,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
 
   // Gallery state
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [showMainVideo, setShowMainVideo] = useState(false);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -330,9 +331,12 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setSelectedImageIndex(idx)}
+                    onClick={() => {
+                      setSelectedImageIndex(idx);
+                      setShowMainVideo(false);
+                    }}
                     className={`w-[68px] h-[68px] rounded-xl overflow-hidden border-2 transition-all shrink-0 ${
-                      selectedImageIndex === idx
+                      !showMainVideo && selectedImageIndex === idx
                         ? 'border-emerald-deep shadow-md'
                         : 'border-gray-200 hover:border-emerald/50'
                     }`}
@@ -345,11 +349,12 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
 
                 {product.videoUrl?.trim() && (
                   <button
-                    onClick={() => {
-                      setLightboxVideo(product.videoUrl);
-                      setLightboxOpen(true);
-                    }}
-                    className="w-[68px] h-[68px] rounded-xl overflow-hidden border-2 border-emerald-soft bg-emerald-deep text-white flex flex-col items-center justify-center shrink-0 hover:border-gold transition-all"
+                    onClick={() => setShowMainVideo(true)}
+                    className={`w-[68px] h-[68px] rounded-xl overflow-hidden border-2 bg-emerald-deep text-white flex flex-col items-center justify-center shrink-0 transition-all ${
+                      showMainVideo
+                        ? 'border-gold shadow-md ring-2 ring-gold/40'
+                        : 'border-emerald-soft hover:border-gold'
+                    }`}
                     aria-label="View demo video"
                   >
                     <Play className="w-4 h-4 fill-current text-gold-light" />
@@ -358,41 +363,82 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 )}
               </div>
 
-              {/* Main Product Image — portrait card with pastel background */}
+              {/* Main Product Image / Video — portrait card with pastel background */}
               <div
                 onClick={() => {
+                  if (showMainVideo && product.videoUrl?.trim()) return;
                   setLightboxImage(product.images[selectedImageIndex] || product.images[0]);
                   setLightboxOpen(true);
                 }}
-                className="flex-1 rounded-2xl overflow-hidden cursor-zoom-in group relative"
+                className={`flex-1 rounded-2xl overflow-hidden group relative ${
+                  showMainVideo && product.videoUrl?.trim() ? 'bg-black' : 'cursor-zoom-in'
+                }`}
                 style={{
                   aspectRatio: '4/5',
                   minHeight: '520px',
                   maxHeight: '660px'
                 }}
               >
-                <img
-                  src={product.images[selectedImageIndex] || product.images[0]}
-                  alt={product.title}
-                  className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
-                />
+                {showMainVideo && product.videoUrl?.trim() ? (
+                  /youtube\.com|youtu\.be|vimeo\.com/.test(product.videoUrl) ? (
+                    <iframe
+                      src={toEmbedUrl(product.videoUrl)}
+                      title={`${product.title} video`}
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full border-0 bg-black"
+                    />
+                  ) : (
+                    <video
+                      src={product.videoUrl}
+                      controls
+                      autoPlay
+                      playsInline
+                      className="w-full h-full object-contain bg-black"
+                    />
+                  )
+                ) : (
+                  <img
+                    src={product.images[selectedImageIndex] || product.images[0]}
+                    alt={product.title}
+                    className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
+                  />
+                )}
 
                 {/* Discount badge — top left */}
-                <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                  {product.badge && (
-                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-deep text-white shadow-sm">
-                      {product.badge}
+                {!(showMainVideo && product.videoUrl?.trim()) && (
+                  <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+                    {product.badge && (
+                      <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-deep text-white shadow-sm">
+                        {product.badge}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-gold-gradient text-emerald-950 shadow-sm">
+                      {discountPercent}% OFF
                     </span>
-                  )}
-                  <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-gold-gradient text-emerald-950 shadow-sm">
-                    {discountPercent}% OFF
-                  </span>
-                </div>
+                  </div>
+                )}
 
-                {/* Zoom hint */}
-                <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[11px] font-semibold text-ink shadow-sm flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                {/* Zoom button */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (showMainVideo && product.videoUrl?.trim()) {
+                      setLightboxVideo(product.videoUrl);
+                    } else {
+                      setLightboxImage(product.images[selectedImageIndex] || product.images[0]);
+                    }
+                    setLightboxOpen(true);
+                  }}
+                  className={`absolute right-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[11px] font-semibold text-ink shadow-sm flex items-center gap-1 transition-opacity z-20 ${
+                    showMainVideo && product.videoUrl?.trim()
+                      ? 'top-3 opacity-90 hover:opacity-100'
+                      : 'bottom-3 opacity-0 group-hover:opacity-100'
+                  }`}
+                >
                   <Eye className="w-3 h-3 text-emerald" /> Zoom
-                </div>
+                </button>
               </div>
             </div>
           </div>
