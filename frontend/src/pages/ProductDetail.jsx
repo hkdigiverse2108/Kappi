@@ -504,9 +504,9 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
               <div className="space-y-2 pt-1">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-ink text-xs sm:text-sm">Choose Pack Size:</span>
-                  {selectedVariant.perPiece && (
+                  {selectedVariant.price != null && (
                     <span className="text-emerald font-bold text-xs">
-                      ₹{selectedVariant.perPiece} / piece
+                      ₹{Math.round((Number(selectedVariant.price) || 0) / (Number(selectedVariant.pieces) || 1))} / piece
                     </span>
                   )}
                 </div>
@@ -541,7 +541,9 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                           isVariantAvailable(product, v) ? 'text-muted' : 'text-red-600 font-bold'
                         }`}
                       >
-                        {isVariantAvailable(product, v) ? `₹${v.perPiece}/pc` : 'Out of stock'}
+                        {isVariantAvailable(product, v)
+                          ? `₹${Math.round((Number(v.price) || 0) / (Number(v.pieces) || 1))}/pc`
+                          : 'Out of stock'}
                       </span>
                     </button>
                   ))}

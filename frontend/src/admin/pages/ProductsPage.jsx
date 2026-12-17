@@ -294,10 +294,16 @@ export const ProductsPage = () => {
 
   const handleUpdateVariant = (index, field, value) => {
     const list = [...(productForm.variants || [])];
-    list[index] = {
+    const updated = {
       ...list[index],
       [field]: field === 'bestValue' ? value : (field === 'name' ? value : (Number(value) || 0))
     };
+    const price = Number(updated.price) || 0;
+    const mrp = Number(updated.mrp) || 0;
+    const pieces = Math.max(1, Number(updated.pieces) || 1);
+    updated.perPiece = Math.round(price / pieces);
+    updated.savings = Math.max(0, mrp - price);
+    list[index] = updated;
     setProductForm({ ...productForm, variants: list });
   };
 
