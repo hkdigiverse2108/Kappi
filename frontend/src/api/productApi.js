@@ -48,6 +48,16 @@ export const uploadProductImage = (file) => {
   }).then(handleResponse);
 };
 
+export const uploadProductMedia = (file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return fetch('/api/uploads/media', {
+    method: 'POST',
+    credentials: 'same-origin',
+    body: form
+  }).then(handleResponse);
+};
+
 // Product page data: product (by slug or id), its reviews, active coupons,
 // "Frequently Bought Together" and "You May Also Like" products
 export const fetchProductPage = (slug) =>

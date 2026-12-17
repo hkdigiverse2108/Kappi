@@ -343,7 +343,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                   </button>
                 ))}
 
-                {product.videoUrl && (
+                {product.videoUrl?.trim() && (
                   <button
                     onClick={() => {
                       setLightboxVideo(product.videoUrl);
@@ -529,8 +529,8 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                           BEST VALUE
                         </span>
                       )}
-                      <span className="text-xs sm:text-sm font-bold text-ink leading-tight truncate w-full block">
-                        {getShortVariantName(v.name)}
+                      <span className="text-xs sm:text-sm font-bold text-ink leading-tight w-full block">
+                        {v.name}
                       </span>
                       <div className="flex items-baseline gap-1 mt-1 leading-tight">
                         <span className="text-sm sm:text-base font-black text-emerald-deep">₹{v.price}</span>

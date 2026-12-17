@@ -43,7 +43,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
-import { uploadProductImage } from '../../api/productApi';
+import { uploadProductImage, uploadProductMedia } from '../../api/productApi';
 import { DataTable } from '../components/common/DataTable';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { SideDrawer } from '../components/common/SideDrawer';
@@ -158,6 +158,7 @@ export const ProductsPage = () => {
 
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
   const [savingProduct, setSavingProduct] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   
   // Product Drawer State
   const [productDrawerOpen, setProductDrawerOpen] = useState(false);
@@ -252,6 +253,7 @@ export const ProductsPage = () => {
         baseMrp: 399,
         stock: 50,
         status: 'Active',
+        videoUrl: '',
         images: ['/products/magic_eraser.jpg'],
         variants: [
           { id: 'v1', name: 'Pack of 3', price: 349, mrp: 799, pieces: 3, bestValue: false },
@@ -321,6 +323,30 @@ export const ProductsPage = () => {
     const list = [...(productForm.featureBadges || defaultProductFeatureBadges)];
     list[index] = { ...list[index], [field]: value };
     setProductForm({ ...productForm, featureBadges: list });
+  };
+
+  const handleUploadProductVideo = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingVideo(true);
+    try {
+      const { url } = await uploadProductMedia(file);
+      setProductForm((prev) => ({ ...prev, videoUrl: url }));
+      addToast({
+        type: 'success',
+        title: 'Video Uploaded',
+        message: 'Product demo video uploaded. Save product to publish.'
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Video Upload Failed',
+        message: err.message || 'Could not upload video (max 25 MB MP4/WebM/MOV).'
+      });
+    } finally {
+      setUploadingVideo(false);
+    }
   };
 
   // Multiple Product Images Handlers (uploads to /api/uploads so product JSON stays small)
@@ -1223,6 +1249,61 @@ export const ProductsPage = () => {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Section: Product Demo Video (Optional) */}
+          <div className="space-y-3 pt-2 border-t border-stone-200 dark:border-stone-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="font-serif font-bold text-sm text-ink dark:text-stone-100">
+                  Product Demo Video (Optional)
+                </h4>
+                <p className="text-[11px] text-muted dark:text-stone-400">
+                  Shown as a Video thumbnail on the product page only when a video is added. Leave empty to hide.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {productForm.videoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProductForm((prev) => ({ ...prev, videoUrl: '' }))}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/40"
+                  >
+                    Remove Video
+                  </button>
+                )}
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-xs transition-all">
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>{uploadingVideo ? 'Uploading...' : 'Upload Video (MP4)'}</span>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    disabled={uploadingVideo}
+                    onChange={handleUploadProductVideo}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={productForm.videoUrl || ''}
+              onChange={(e) => setProductForm({ ...productForm, videoUrl: e.target.value })}
+              placeholder="Paste YouTube / Vimeo / MP4 URL or upload above (leave empty to hide Video button)"
+              className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl focus:outline-none focus:border-emerald-500"
+            />
+
+            {productForm.videoUrl?.trim() && !/youtube\.com|youtu\.be|vimeo\.com/i.test(productForm.videoUrl) && (
+              <video
+                src={productForm.videoUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full max-h-48 rounded-xl bg-black border border-stone-200 dark:border-stone-700"
+              />
+            )}
           </div>
 
           {/* Section: Base Pricing */}
