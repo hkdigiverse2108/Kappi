@@ -57,7 +57,7 @@ export const Navbar = () => {
           ? 'bg-white shadow-xs py-3 border-b border-gray-200'
           : isScrolled
           ? 'bg-ivory/90 backdrop-blur-md shadow-soft py-2.5 border-b border-emerald-soft/70'
-          : 'bg-ivory py-4 border-b border-emerald-soft/40'
+          : 'bg-ivory py-2 sm:py-2.5 border-b border-emerald-soft/40'
       }`}
     >
       <div className="relative z-20 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -65,7 +65,7 @@ export const Navbar = () => {
           {/* Brand Logo */}
           <div className="flex items-center gap-3">
             {/* Logo (Enlarged) */}
-            <Logo className={isScrolled ? 'h-10 sm:h-11 w-auto' : 'h-12 sm:h-14 w-auto'} />
+            <Logo className={isScrolled ? 'h-9 sm:h-10 w-auto' : 'h-10 sm:h-11 w-auto'} />
           </div>
 
           {/* Desktop Center: Navigation Links OR Header Search Bar (Happi Planet style) */}

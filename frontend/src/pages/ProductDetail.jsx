@@ -258,7 +258,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
   const fbtSavingsPercent = fbtTotalMrp > 0 ? Math.round(((fbtTotalMrp - fbtTotalPrice) / fbtTotalMrp) * 100) : 0;
 
   return (
-    <div className="space-y-12 pb-24">
+    <div className="space-y-6 sm:space-y-8 lg:space-y-10 pb-20 sm:pb-24">
       <Helmet>
         {/* Product price for Facebook / WhatsApp shops (title, description & image come from RouteSeo) */}
         <meta property="product:price:amount" content={String(product.basePrice)} />
@@ -305,29 +305,26 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
         </script>
       </Helmet>
 
-      {/* Breadcrumb Navigation */}
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <nav className="flex items-center gap-2 text-xs text-muted flex-wrap">
+      {/* Breadcrumb Navigation + Top Product Hero */}
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2">
+        <nav className="flex items-center gap-2 text-xs text-muted flex-wrap mb-2 sm:mb-3">
           <Link to="/" className="hover:text-emerald">Home</Link>
           <span>/</span>
           <Link to="/shop" className="hover:text-emerald">Shop</Link>
           <span>/</span>
           <span className="text-ink font-semibold truncate max-w-xs">{product.title}</span>
         </nav>
-      </div>
 
-      {/* Top Product Hero (Gallery + Purchase Configurator + Accordions) */}
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-start">
           {/* ========================================================
               LEFT COLUMN: STICKY IMAGE GALLERY — Happi Planet style
               Thumbnails on far left | Large portrait card on right
              ======================================================== */}
           <div className="lg:col-span-6 lg:sticky lg:top-24 z-10 self-start">
-            <div className="flex flex-row gap-3 items-start">
+            <div className="flex flex-col-reverse sm:flex-row gap-3 items-stretch sm:items-start">
 
-              {/* Vertical Thumbnail Strip — left side */}
-              <div className="flex flex-col gap-2 shrink-0 w-[68px]">
+              {/* Thumbnail Strip — horizontal row below on mobile, vertical column on left for sm+ */}
+              <div className="flex flex-row sm:flex-col gap-2 shrink-0 w-full sm:w-[68px] overflow-x-auto pb-1 sm:pb-0">
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
@@ -335,7 +332,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                       setSelectedImageIndex(idx);
                       setShowMainVideo(false);
                     }}
-                    className={`w-[68px] h-[68px] rounded-xl overflow-hidden border-2 transition-all shrink-0 ${
+                    className={`w-14 h-14 sm:w-[68px] sm:h-[68px] rounded-xl overflow-hidden border-2 transition-all shrink-0 ${
                       !showMainVideo && selectedImageIndex === idx
                         ? 'border-emerald-deep shadow-md'
                         : 'border-gray-200 hover:border-emerald/50'
@@ -350,7 +347,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 {product.videoUrl?.trim() && (
                   <button
                     onClick={() => setShowMainVideo(true)}
-                    className={`w-[68px] h-[68px] rounded-xl overflow-hidden border-2 bg-emerald-deep text-white flex flex-col items-center justify-center shrink-0 transition-all ${
+                    className={`w-14 h-14 sm:w-[68px] sm:h-[68px] rounded-xl overflow-hidden border-2 bg-emerald-deep text-white flex flex-col items-center justify-center shrink-0 transition-all ${
                       showMainVideo
                         ? 'border-gold shadow-md ring-2 ring-gold/40'
                         : 'border-emerald-soft hover:border-gold'
@@ -363,21 +360,16 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 )}
               </div>
 
-              {/* Main Product Image / Video — portrait card with pastel background */}
+              {/* Main Product Image / Video — square on mobile, portrait 4/5 card on sm+ */}
               <div
                 onClick={() => {
                   if (showMainVideo && product.videoUrl?.trim()) return;
                   setLightboxImage(product.images[selectedImageIndex] || product.images[0]);
                   setLightboxOpen(true);
                 }}
-                className={`flex-1 rounded-2xl overflow-hidden group relative ${
+                className={`w-full flex-1 aspect-square sm:aspect-[4/5] sm:min-h-[520px] sm:max-h-[660px] rounded-2xl overflow-hidden group relative ${
                   showMainVideo && product.videoUrl?.trim() ? 'bg-black' : 'cursor-zoom-in'
                 }`}
-                style={{
-                  aspectRatio: '4/5',
-                  minHeight: '520px',
-                  maxHeight: '660px'
-                }}
               >
                 {showMainVideo && product.videoUrl?.trim() ? (
                   /youtube\.com|youtu\.be|vimeo\.com/.test(product.videoUrl) ? (
@@ -599,21 +591,21 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
 
             {/* Quantity Stepper & Actions */}
             <div className="space-y-3 pt-2">
-              <div className="flex gap-3">
+              <div className="flex gap-2 sm:gap-3">
                 {/* Quantity Stepper */}
                 <div className="flex items-center border border-muted/30 rounded-xl overflow-hidden bg-white shrink-0">
                   <button
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="p-3 text-muted hover:text-ink hover:bg-emerald-soft transition-colors"
+                    className="p-2.5 sm:p-3 text-muted hover:text-ink hover:bg-emerald-soft transition-colors"
                     aria-label="Decrease quantity"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
-                  <span className="px-3 font-bold text-xs text-ink">{quantity}</span>
+                  <span className="px-2 sm:px-3 font-bold text-xs text-ink">{quantity}</span>
                   <button
                     onClick={() => setQuantity(Math.min(maxQty, quantity + 1))}
                     disabled={variantSoldOut || quantity >= maxQty}
-                    className="p-3 text-muted hover:text-ink hover:bg-emerald-soft transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="p-2.5 sm:p-3 text-muted hover:text-ink hover:bg-emerald-soft transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     aria-label="Increase quantity"
                   >
                     <Plus className="w-4 h-4" />
@@ -624,20 +616,20 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 <button
                   onClick={handleAddToCart}
                   disabled={variantSoldOut}
-                  className={`flex-1 text-xs sm:text-sm font-bold py-3.5 tracking-wider uppercase ${
+                  className={`flex-1 min-w-0 text-[11px] sm:text-sm font-bold py-3 sm:py-3.5 px-2 whitespace-nowrap tracking-wider uppercase ${
                     variantSoldOut
                       ? 'rounded-xl bg-stone-300 text-stone-700 border border-stone-400/60 disabled:!opacity-100 flex items-center justify-center gap-2'
                       : 'btn-primary'
                   }`}
                 >
-                  <ShoppingBag className="w-4 h-4" /> {variantSoldOut ? 'Out of Stock' : 'Add to Cart'}
+                  <ShoppingBag className="w-4 h-4 shrink-0" /> {variantSoldOut ? 'Out of Stock' : 'Add to Cart'}
                 </button>
 
                 {/* Wishlist toggle */}
                 <button
                   onClick={() => toggleWishlist(product)}
                   aria-label={isLiked ? 'Remove from wishlist' : 'Add to wishlist'}
-                  className={`w-12 h-12 rounded-xl flex items-center justify-center border transition-all duration-200 shrink-0 ${
+                  className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center border transition-all duration-200 shrink-0 ${
                     isLiked
                       ? 'bg-emerald text-white border-emerald shadow-sm hover:bg-emerald-deep active:scale-95'
                       : 'bg-white text-ink border-emerald-soft hover:border-emerald hover:text-emerald hover:bg-emerald-soft/40 active:scale-95'
@@ -740,7 +732,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
             </div>
             )}
 
-            {/* Pincode Delivery Checker */}
+            {/* Pincode Delivery Checker (temporarily commented out)
             <div className="p-4 rounded-2xl bg-white border border-emerald-soft space-y-2.5">
               <div className="flex items-center justify-between text-xs font-bold text-ink">
                 <span className="flex items-center gap-1.5">
@@ -783,6 +775,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 </div>
               )}
             </div>
+            */}
 
             {/* Trust Mini-row (set per product in the admin) */}
             {trustBadgesToDisplay.length > 0 && (
