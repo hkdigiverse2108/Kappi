@@ -87,7 +87,7 @@ export const BeforeAfterSlider = () => {
           <img
             src={currentExample.after}
             alt={`${currentExample.surface} After KAPEE Clean`}
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            className="absolute inset-0 w-full h-full object-contain pointer-events-none"
           />
 
           {/* BEFORE Image (Clipped overlay) */}
@@ -98,7 +98,7 @@ export const BeforeAfterSlider = () => {
             <img
               src={currentExample.before}
               alt={`${currentExample.surface} Before KAPEE Clean`}
-              className="absolute inset-0 w-full h-full object-cover max-w-none pointer-events-none"
+              className="absolute inset-0 w-full h-full object-contain max-w-none pointer-events-none"
               style={{
                 width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%',
                 height: '100%'
@@ -115,16 +115,6 @@ export const BeforeAfterSlider = () => {
             <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-gold-gradient text-emerald-950 font-bold shadow-gold flex items-center justify-center border-2 border-white pointer-events-none">
               <MoveHorizontal className="w-5 h-5 animate-pulse" />
             </div>
-          </div>
-
-          {/* Before Label Badge */}
-          <div className="absolute top-4 left-4 z-10 px-3 py-1 rounded-full bg-ink/75 backdrop-blur-md text-white text-xs font-bold tracking-wider uppercase border border-white/20">
-            {beforeAfterSettings?.beforeLabel}
-          </div>
-
-          {/* After Label Badge */}
-          <div className="absolute top-4 right-4 z-10 px-3 py-1 rounded-full bg-emerald-deep/85 backdrop-blur-md text-gold-light text-xs font-bold tracking-wider uppercase border border-gold/40 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" /> {beforeAfterSettings?.afterLabel}
           </div>
 
           {/* Bottom Caption Pill */}

@@ -253,7 +253,9 @@ export const DeliveryPaymentsPage = () => {
   }, [activeTab]);
 
   const webhookEndpoint =
-    typeof window !== 'undefined' ? `${window.location.origin}/api/webhooks/selloship/order-status` : '/api/webhooks/selloship/order-status';
+    typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)
+      ? `${window.location.origin}/api/webhooks/selloship/order-status`
+      : 'https://kapeeenterprise.com/api/webhooks/selloship/order-status';
 
   // Copy helper
   const handleCopy = (text, label) => {
