@@ -66,7 +66,7 @@ export const StatusBadge = ({ status, size = 'sm' }) => {
     }
 
     // 8. RTO / Returned (Coral #E4572E)
-    if (s === 'rto' || s === 'returned' || s === 'rto initiated' || s === 'rto delivered') {
+    if (s === 'rto/returned' || s === 'rto' || s === 'returned' || s === 'rto initiated' || s === 'rto delivered') {
       return {
         bg: 'bg-[#FEECE7] dark:bg-[#E4572E]/20 text-[#E4572E] dark:text-[#FB923C] border-[#FBC7B8] dark:border-[#E4572E]/35',
         dot: 'bg-[#E4572E]',

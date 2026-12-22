@@ -27,29 +27,35 @@ async def selloship_order_status_webhook(
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-    details = payload.get("waybillDetails") if isinstance(payload, dict) else None
-    if not isinstance(details, dict) or not details.get("waybill"):
+    raw_details = payload.get("waybillDetails") if isinstance(payload, dict) else None
+    items = raw_details if isinstance(raw_details, list) else ([raw_details] if isinstance(raw_details, dict) else [])
+    valid_items = [d for d in items if isinstance(d, dict) and d.get("waybill")]
+    if not valid_items:
         raise HTTPException(status_code=400, detail="Missing waybillDetails.waybill")
 
-    result = await order_service.apply_selloship_tracking_update(
-        db,
-        waybill=str(details["waybill"]).strip(),
-        carrier_status=details.get("currentStatus"),
-        status_date=details.get("statusDate"),
-        current_location=details.get("current_location"),
-    )
-    await selloship_service.record_log(
-        db,
-        action="Webhook",
-        endpoint="/api/webhooks/selloship/order-status",
-        method="POST",
-        status="SUCCESS",
-        http_status=200,
-        order_id=result.get("orderId"),
-        order_number=result.get("orderNumber"),
-        awb=str(details["waybill"]).strip(),
-        request_payload=payload,
-        response_body={"outcome": result.get("outcome")},
-    )
-    logger.info("Selloship webhook processed for AWB %s -> %s", details.get("waybill"), result.get("outcome"))
-    return {"status": "SUCCESS", **result}
+    last_result: dict = {}
+    for details in valid_items:
+        wb = str(details["waybill"]).strip()
+        last_result = await order_service.apply_selloship_tracking_update(
+            db,
+            waybill=wb,
+            carrier_status=details.get("currentStatus"),
+            status_date=details.get("statusDate"),
+            current_location=details.get("current_location"),
+        )
+        await selloship_service.record_log(
+            db,
+            action="Webhook",
+            endpoint="/api/webhooks/selloship/order-status",
+            method="POST",
+            status="SUCCESS",
+            http_status=200,
+            order_id=last_result.get("orderId"),
+            order_number=last_result.get("orderNumber"),
+            awb=wb,
+            request_payload=payload,
+            response_body={"outcome": last_result.get("outcome")},
+        )
+        logger.info("Selloship webhook processed for AWB %s -> %s", wb, last_result.get("outcome"))
+
+    return {"status": "SUCCESS", **last_result}

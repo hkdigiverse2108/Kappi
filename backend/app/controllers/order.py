@@ -95,6 +95,11 @@ async def generate_manifest(body: ManifestRequest, db=Depends(get_database)):
     return await order_service.generate_manifest_for_orders(db, body.orderIds)
 
 
+@router.post("/sync-all-tracking", dependencies=[Depends(get_current_admin)])
+async def sync_all_tracking(db=Depends(get_database)):
+    return await order_service.sync_all_active_tracking(db)
+
+
 @router.patch("/{order_id}", dependencies=[Depends(get_current_admin)])
 async def update_order(order_id: str, body: OrderUpdate, request: Request, background_tasks: BackgroundTasks, db=Depends(get_database)):
     return await order_service.update_order(db, order_id, body.model_dump(), background_tasks, site_base_url(request))
@@ -118,6 +123,29 @@ async def cancel_order_shipment(order_id: str, db=Depends(get_database)):
 @router.post("/{order_id}/reverse-pickup", dependencies=[Depends(get_current_admin)])
 async def reverse_pickup_order(order_id: str, body: ShipOrderRequest | None = None, db=Depends(get_database)):
     return await order_service.create_reverse_pickup(db, order_id, body.model_dump() if body else None)
+
+
+@router.get("/{order_id}/selloship-label", dependencies=[Depends(get_current_admin)])
+async def get_selloship_label_pdf(order_id: str, db=Depends(get_database)):
+    import httpx
+    from fastapi import HTTPException
+    order = await order_repo.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    fulfillment = order.get("fulfillment") or {}
+    label_url = (fulfillment.get("shippingLabel") or fulfillment.get("reverseLabel") or "").strip()
+    if not label_url:
+        raise HTTPException(status_code=404, detail="No Selloship shipping label found for this order")
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        resp = await client.get(label_url)
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=502, detail=f"Could not fetch Selloship label ({resp.status_code})")
+    filename = f"{order.get('orderNumber', order_id)}-selloship-label.pdf"
+    return Response(
+        content=resp.content,
+        media_type=resp.headers.get("content-type", "application/pdf"),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{order_id}/bill-pdf", dependencies=[Depends(get_current_admin)])

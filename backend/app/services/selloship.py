@@ -425,7 +425,8 @@ def build_waybill_payload(settings: dict, order: dict, overrides: dict | None = 
             "itemPrice": f"{float(it.get('price') or 0):.2f}",
         })
 
-    weight = overrides.get("weightGrams") or settings.get("defaultWeightGrams") or 500
+    weight_val = float(overrides.get("weightGrams") or settings.get("defaultWeightGrams") or 500)
+    weight = f"{weight_val:.4f}".rstrip("0").rstrip(".") or "500"
     length = overrides.get("lengthCm") or settings.get("defaultLengthCm") or 15
     breadth = overrides.get("breadthCm") or settings.get("defaultBreadthCm") or 15
     height = overrides.get("heightCm") or settings.get("defaultHeightCm") or 10

@@ -40,7 +40,15 @@ export const createManualOrder = (order) => sendJson(`${ORDERS_URL}/manual`, 'PO
 export const updateOrder = (id, changes) => sendJson(`${ORDERS_URL}/${encodeURIComponent(id)}`, 'PATCH', changes);
 export const shipOrder = (id, body = {}) => sendJson(`${ORDERS_URL}/${encodeURIComponent(id)}/ship`, 'POST', body);
 export const syncOrderTracking = (id) =>
-  fetch(`${ORDERS_URL}/${encodeURIComponent(id)}/sync-tracking`, { method: 'POST' }).then(handleResponse);
+  fetch(`${ORDERS_URL}/${encodeURIComponent(id)}/sync-tracking`, {
+    method: 'POST',
+    credentials: 'same-origin'
+  }).then(handleResponse);
+export const syncAllTracking = () =>
+  fetch(`${ORDERS_URL}/sync-all-tracking`, {
+    method: 'POST',
+    credentials: 'same-origin'
+  }).then(handleResponse);
 export const cancelOrderShipment = (id) =>
   fetch(`${ORDERS_URL}/${encodeURIComponent(id)}/cancel-shipment`, { method: 'POST' }).then(handleResponse);
 export const createReversePickup = (id, body = {}) =>

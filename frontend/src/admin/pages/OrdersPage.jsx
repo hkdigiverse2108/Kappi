@@ -28,6 +28,7 @@ import {
   Download
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
+import { syncAllTracking } from '../../api/orderApi';
 import { istDateTime } from '../../utils/istTime';
 import { useCartStore } from '../../store/useCartStore';
 import { DataTable } from '../components/common/DataTable';
@@ -147,20 +148,32 @@ export const OrdersPage = () => {
     if (!order || billBusy) return;
     setBillBusy(mode);
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/bill-pdf`);
-      if (!res.ok) throw new Error(`Could not generate bill (${res.status})`);
+      const hasSelloshipLabel = Boolean(order.fulfillment?.shippingLabel || order.fulfillment?.reverseLabel);
+      const useSelloship = mode === 'download' && hasSelloshipLabel;
+      const endpoint = useSelloship
+        ? `/api/orders/${encodeURIComponent(order.id)}/selloship-label`
+        : `/api/orders/${encodeURIComponent(order.id)}/bill-pdf`;
+      const res = await fetch(endpoint, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(`Could not fetch ${useSelloship ? 'Selloship label' : 'bill'} (${res.status})`);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
 
       if (mode === 'download') {
+        const filename = useSelloship
+          ? `${order.orderNumber || order.id}-selloship-label.pdf`
+          : `${order.orderNumber || order.id}-bill.pdf`;
         const a = document.createElement('a');
         a.href = blobUrl;
-        a.download = `${order.orderNumber || order.id}-bill.pdf`;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-        addToast({ type: 'success', title: 'Bill Downloaded', message: `${order.orderNumber}-bill.pdf downloaded.` });
+        addToast({
+          type: 'success',
+          title: useSelloship ? 'Selloship Label Downloaded' : 'Bill Downloaded',
+          message: `${filename} downloaded.`
+        });
         setBillBusy('');
         return;
       }
@@ -258,6 +271,29 @@ export const OrdersPage = () => {
   const [orderToDelete, setOrderToDelete] = useState(null);
   // Cancel order / AWB confirmation popup (prevents accidental clicks)
   const [cancelConfirm, setCancelConfirm] = useState(null);
+  const [bulkSyncing, setBulkSyncing] = useState(false);
+
+  const handleBulkSyncTracking = async () => {
+    if (bulkSyncing) return;
+    setBulkSyncing(true);
+    try {
+      const res = await syncAllTracking();
+      await useAdminStore.getState().loadOrders();
+      if (!res.totalAwbs) {
+        addToast({ type: 'info', title: 'No Active Shipments', message: 'No active orders with AWB numbers to sync.' });
+      } else {
+        addToast({
+          type: 'success',
+          title: 'Tracking Synced',
+          message: `Checked ${res.totalAwbs} AWB(s) • ${res.syncedCount} synced, ${res.updatedCount} status updated.`
+        });
+      }
+    } catch (err) {
+      addToast({ type: 'error', title: 'Bulk Sync Failed', message: err.message || 'Could not sync tracking.' });
+    } finally {
+      setBulkSyncing(false);
+    }
+  };
 
   const statusOptions = [
     { value: 'All', label: 'All Statuses' },
@@ -658,7 +694,7 @@ export const OrdersPage = () => {
             disabled={!!billBusy}
             onClick={() => handleOrderBill(row, 'download')}
             className="p-1.5 rounded-lg text-stone-500 hover:text-emerald-deep dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Download shipping bill PDF"
+            title={row.fulfillment?.shippingLabel ? 'Download Selloship label PDF' : 'Download shipping bill PDF'}
           >
             <Download className="w-4 h-4" />
           </button>
@@ -727,7 +763,16 @@ export const OrdersPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={bulkSyncing}
+            onClick={handleBulkSyncTracking}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-emerald-500 hover:text-emerald-deep disabled:opacity-60 shadow-sm transition-all active:scale-95"
+          >
+            <RefreshCw className={`w-4 h-4 ${bulkSyncing ? 'animate-spin' : ''}`} />
+            <span>{bulkSyncing ? 'Syncing...' : 'Sync All Tracking'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setCategoriesOpen(true)}

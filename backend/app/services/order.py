@@ -603,6 +603,50 @@ async def sync_order_tracking(db, order_id: str) -> dict:
     return res.get("order") or await order_repo.get_order(db, order_id)
 
 
+async def sync_all_active_tracking(db) -> dict:
+    """Syncs tracking for all active orders that have an AWB (batched up to 50 AWBs per Selloship call)."""
+    all_orders = await order_repo.get_all_orders(db)
+    terminal = {"Delivered", "Cancelled", "RTO/Returned"}
+    active_awbs: list[str] = []
+    seen: set[str] = set()
+    for o in all_orders:
+        awb = str((o.get("fulfillment") or {}).get("awb") or "").strip()
+        if awb and o.get("status") not in terminal and awb not in seen:
+            seen.add(awb)
+            active_awbs.append(awb)
+
+    if not active_awbs:
+        return {"totalAwbs": 0, "syncedCount": 0, "updatedCount": 0}
+
+    delivery_settings = await delivery_settings_service.get_delivery_settings(db)
+    details = await selloship_service.get_waybill_details(
+        delivery_settings,
+        active_awbs,
+        db=db,
+        log_meta={"action": "Bulk Sync Tracking"},
+    )
+
+    synced_count = 0
+    updated_count = 0
+    for info in details:
+        wb = str(info.get("waybill") or "").strip()
+        if not wb:
+            continue
+        res = await apply_selloship_tracking_update(
+            db,
+            waybill=wb,
+            carrier_status=info.get("currentStatus"),
+            status_date=info.get("statusDate"),
+            current_location=info.get("current_location"),
+        )
+        if res.get("outcome") in ("synced", "updated"):
+            synced_count += 1
+        if res.get("outcome") == "updated":
+            updated_count += 1
+
+    return {"totalAwbs": len(active_awbs), "syncedCount": synced_count, "updatedCount": updated_count}
+
+
 async def cancel_order_shipment(db, order_id: str) -> dict:
     order = await order_repo.get_order(db, order_id)
     if not order:
