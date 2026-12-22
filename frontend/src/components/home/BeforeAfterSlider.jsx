@@ -71,7 +71,7 @@ export const BeforeAfterSlider = () => {
       </div>
 
       {/* Slider Viewport Container */}
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto flex flex-col items-center">
         <div
           ref={containerRef}
           onMouseDown={handleMouseDown}
@@ -81,13 +81,13 @@ export const BeforeAfterSlider = () => {
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleEnd}
-          className="relative aspect-video sm:aspect-[16/10] w-full rounded-3xl overflow-hidden shadow-2xl border-2 border-emerald-soft select-none cursor-ew-resize bg-ink"
+          className="relative inline-block w-full sm:w-auto max-w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border-2 border-emerald-soft select-none cursor-ew-resize bg-ink"
         >
-          {/* AFTER Image (Full background) */}
+          {/* AFTER Image (Sets exact container size to match image aspect ratio — no sidebars, no crop) */}
           <img
             src={currentExample.after}
             alt={`${currentExample.surface} After KAPEE Clean`}
-            className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+            className="block w-full sm:w-auto max-w-full max-h-[500px] sm:max-h-[560px] h-auto pointer-events-none"
           />
 
           {/* BEFORE Image (Clipped overlay) */}
@@ -98,7 +98,7 @@ export const BeforeAfterSlider = () => {
             <img
               src={currentExample.before}
               alt={`${currentExample.surface} Before KAPEE Clean`}
-              className="absolute inset-0 w-full h-full object-contain max-w-none pointer-events-none"
+              className="block h-full max-w-none pointer-events-none object-contain"
               style={{
                 width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%',
                 height: '100%'
@@ -117,13 +117,19 @@ export const BeforeAfterSlider = () => {
             </div>
           </div>
 
-          {/* Bottom Caption Pill */}
-          <div className="absolute bottom-4 inset-x-4 z-10 flex justify-center pointer-events-none">
+          {/* Bottom Caption Pill (overlay on sm+, placed below image on mobile so photo isn't covered) */}
+          <div className="hidden sm:flex absolute bottom-4 inset-x-4 z-10 justify-center pointer-events-none">
             <div className="bg-ink/80 backdrop-blur-md px-4 py-2 rounded-xl text-white text-xs sm:text-sm text-center shadow-lg border border-white/10 max-w-lg">
               <span className="font-semibold text-gold-light">{currentExample.surface}:</span>{' '}
               {currentExample.description}
             </div>
           </div>
+        </div>
+
+        {/* Mobile Caption (below image so 320px view stays unobstructed) */}
+        <div className="sm:hidden mt-3 w-full bg-ink text-white px-3.5 py-2.5 rounded-xl text-xs text-center shadow-sm">
+          <span className="font-semibold text-gold-light">{currentExample.surface}:</span>{' '}
+          {currentExample.description}
         </div>
 
         {/* Drag Hint */}
