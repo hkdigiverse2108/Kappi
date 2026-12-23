@@ -58,6 +58,7 @@ import { fetchProductPage } from '../api/productApi';
 import { describeCoupon } from '../utils/coupons';
 import { isOutOfStock, isLowStock, isVariantAvailable, maxPacks, isStockTracked } from '../utils/stock';
 import { NotFound } from './NotFound';
+import { trackViewContent } from '../utils/metaPixel';
 
 // Customer photo strip above the reviews: this many tiles, the last one shows "+N" when there are more
 const UGC_TILES = 8;
@@ -163,11 +164,13 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
     return list.sort((a, b) => reviewTime(b) - reviewTime(a));
   })();
 
-  // Register in recently viewed
+  // Register in recently viewed & fire Meta Pixel ViewContent (deduped)
   useEffect(() => {
     addRecentlyViewed(product.id);
+    trackViewContent(product, product.variants?.[0]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setSelectedImageIndex(0);
+    setShowMainVideo(false);
   }, [product.id, addRecentlyViewed]);
 
   const selectedVariant = product.variants?.[selectedVariantIndex] || {

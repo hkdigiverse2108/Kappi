@@ -16,6 +16,7 @@ import { Helmet } from 'react-helmet-async';
 import { Logo } from '../components/common/Logo';
 import { useCartStore } from '../store/useCartStore';
 import { useUserStore } from '../store/useUserStore';
+import { trackInitiateCheckout } from '../utils/metaPixel';
 import { CouponField } from '../components/cart/CouponField';
 import { placeOrder, createRazorpayOrder, verifyRazorpayOrder } from '../api/orderApi';
 import { useAdminStore } from '../admin/store/adminStore';
@@ -47,6 +48,12 @@ export const Checkout = () => {
   } = useCartStore();
 
   const { user, isLoggedIn, loadSession, loadMyOrders, addAddress, updateAddress, setDefaultAddress } = useUserStore();
+
+  useEffect(() => {
+    const subtotal = items.filter((i) => !i.isFreeGift).reduce((s, i) => s + i.price * i.quantity, 0);
+    trackInitiateCheckout(items, subtotal);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Steps: 1: Shipping Address, 2: Payment
   const [currentStep, setCurrentStep] = useState(1);

@@ -14,6 +14,7 @@ import { FloatingActions } from './components/common/FloatingActions';
 import { LeafLoader } from './components/common/LeafLoader';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { RouteSeo } from './components/seo/RouteSeo';
+import { trackPageView } from './utils/metaPixel';
 
 // Pages
 import Home from './pages/Home';
@@ -56,6 +57,10 @@ const pageVariants = {
 const AppLayout = () => {
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin');
+
+  React.useEffect(() => {
+    trackPageView(location.pathname);
+  }, [location.pathname]);
 
   if (isAdmin) {
     return (

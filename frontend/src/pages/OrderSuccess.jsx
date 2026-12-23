@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
 import { triggerOrderCelebration } from '../utils/confetti';
 import { trackOrder, toCustomerOrder } from '../api/orderApi';
+import { trackPurchase } from '../utils/metaPixel';
 
 export const OrderSuccess = () => {
   const [searchParams] = useSearchParams();
@@ -22,7 +23,11 @@ export const OrderSuccess = () => {
   useEffect(() => {
     if (!orderId) return;
     trackOrder(orderId)
-      .then((o) => setOrder(toCustomerOrder(o)))
+      .then((o) => {
+        const mapped = toCustomerOrder(o);
+        setOrder(mapped);
+        trackPurchase(mapped);
+      })
       .catch((err) => console.error('Failed to load order:', err));
   }, [orderId]);
 

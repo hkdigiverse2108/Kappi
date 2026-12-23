@@ -6,6 +6,7 @@ import { couponType, couponMinOrder, couponProductIds } from '../utils/coupons';
 import { triggerCelebration } from '../utils/confetti';
 import { useProductStore } from './useProductStore';
 import { maxPacks } from '../utils/stock';
+import { trackAddToCart } from '../utils/metaPixel';
 import { trackCartEvent } from '../api/cartTrackingApi';
 
 export const useCartStore = create(
@@ -168,6 +169,7 @@ export const useCartStore = create(
 
         set({ items, isCartOpen: true });
         get().triggerCartBump();
+        trackAddToCart(product, variant, quantity);
         // Admin > Cart Tracking: every cart change is logged as its own row
         trackCartEvent('add', { ...(existingIndex > -1 ? items[existingIndex] : items[items.length - 1]), quantity }, items);
 
