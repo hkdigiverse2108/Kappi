@@ -60,3 +60,11 @@ class ShipOrderRequest(BaseModel):
 
 class ManifestRequest(BaseModel):
     orderIds: list[str] = Field(min_length=1, max_length=50)
+
+
+class ShippingChargesRequest(BaseModel):
+    shipmentWeightKg: float = Field(default=0.5, gt=0, le=100)
+    codValue: float = Field(default=0, ge=0)
+    paymentType: Literal["0", "1"] = "0"  # 0 = COD, 1 = Prepaid
+    fromZipcode: str = Field(pattern=r"^\d{6}$")
+    toZipcode: str = Field(pattern=r"^\d{6}$")

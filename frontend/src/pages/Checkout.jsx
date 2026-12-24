@@ -17,6 +17,7 @@ import { Logo } from '../components/common/Logo';
 import { useCartStore } from '../store/useCartStore';
 import { useUserStore } from '../store/useUserStore';
 import { trackInitiateCheckout } from '../utils/metaPixel';
+import { lookupPincode } from '../utils/pincodeLookup';
 import { CouponField } from '../components/cart/CouponField';
 import { placeOrder, createRazorpayOrder, verifyRazorpayOrder } from '../api/orderApi';
 import { useAdminStore } from '../admin/store/adminStore';
@@ -75,6 +76,8 @@ export const Checkout = () => {
   const [pincode, setPincode] = useState(savedAddress?.pincode || '');
   const [city, setCity] = useState(savedAddress?.city || '');
   const [state, setState] = useState(savedAddress?.state || '');
+  const [country, setCountry] = useState(savedAddress?.country || 'India');
+  const [pincodeHint, setPincodeHint] = useState('');
   // Saved address the order ships to (null while typing a new one); clicking one copies
   // its fields into the address form, where they can be edited
   const [selectedAddressId, setSelectedAddressId] = useState(savedAddress?.id || null);
@@ -133,28 +136,20 @@ export const Checkout = () => {
   // Falls back to the first available option when the chosen one is not offered
   const selectedPayment = paymentOptions.some((o) => o.id === paymentMethod) ? paymentMethod : paymentOptions[0]?.id;
 
-  // Auto-fill city and state from pincode
-  const handlePincodeChange = (val) => {
-    setPincode(val);
-    if (val.length === 6) {
-      if (val.startsWith('56')) {
-        setCity('Bengaluru');
-        setState('Karnataka');
-      } else if (val.startsWith('40') || val.startsWith('41')) {
-        setCity('Mumbai');
-        setState('Maharashtra');
-      } else if (val.startsWith('11')) {
-        setCity('New Delhi');
-        setState('Delhi');
-      } else if (val.startsWith('50')) {
-        setCity('Hyderabad');
-        setState('Telangana');
-      } else if (val.startsWith('60')) {
-        setCity('Chennai');
-        setState('Tamil Nadu');
-      } else if (val.startsWith('70')) {
-        setCity('Kolkata');
-        setState('West Bengal');
+  // Auto-fill city, state, and country from postalpincode.in
+  const handlePincodeChange = async (val) => {
+    const clean = String(val || '').replace(/\D/g, '').slice(0, 6);
+    setPincode(clean);
+    setPincodeHint('');
+    if (clean.length === 6) {
+      const info = await lookupPincode(clean);
+      if (info.valid) {
+        if (info.city) setCity(info.city);
+        if (info.state) setState(info.state);
+        if (info.country) setCountry(info.country);
+        setPincodeHint('');
+      } else {
+        setPincodeHint('Could not verify pincode automatically — please check or enter city/state manually.');
       }
     }
   };
@@ -243,7 +238,7 @@ export const Checkout = () => {
 
     const orderPayload = {
       customer: { name: `${firstName} ${lastName}`.trim(), phone: phone.trim(), email: email.trim() },
-      shippingAddress: { line1: addressLine, city, state, pincode: pincode.trim(), country: 'India' },
+      shippingAddress: { line1: addressLine, city, state, pincode: pincode.trim(), country: country.trim() || 'India' },
       items: items.map((i) => ({
         productId: i.productId,
         variantId: i.variantId || null,
@@ -491,11 +486,12 @@ export const Checkout = () => {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="col-span-2 sm:col-span-1">
                         <label className="block font-bold text-ink mb-1">Pincode *</label>
                         <input
                           type="text"
+                          inputMode="numeric"
                           maxLength={6}
                           required
                           value={pincode}
@@ -524,7 +520,20 @@ export const Checkout = () => {
                           className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
                         />
                       </div>
+                      <div>
+                        <label className="block font-bold text-ink mb-1">Country *</label>
+                        <input
+                          type="text"
+                          required
+                          value={country}
+                          onChange={(e) => setCountry(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
+                        />
+                      </div>
                     </div>
+                    {pincodeHint && (
+                      <p className="text-[11px] text-amber-700 font-medium">{pincodeHint}</p>
+                    )}
                   </div>
 
                   {/* Addresses saved in the customer's profile, below the form: clicking one fills the fields above */}

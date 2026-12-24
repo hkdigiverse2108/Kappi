@@ -30,3 +30,11 @@ export const fetchSelloshipLogs = (params = {}) => {
   const query = qs.toString();
   return fetch(`${URL}/logs${query ? `?${query}` : ''}`).then(handleResponse);
 };
+
+export const checkShippingCharges = (payload) =>
+  fetch(`${URL}/shipping-charges`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(handleResponse);

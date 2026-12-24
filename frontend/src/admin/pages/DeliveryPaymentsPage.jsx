@@ -14,10 +14,11 @@ import {
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { CustomSelect } from '../components/common/CustomSelect';
 import { triggerKapeeCelebration } from '../components/common/Confetti';
 import { PaymentAdjustmentRow, MiniSwitch } from '../components/common/PaymentAdjustments';
 import { fetchAdminPaymentSettings, testRazorpayConnection } from '../../api/paymentSettingsApi';
-import { fetchSelloshipLogs } from '../../api/deliverySettingsApi';
+import { fetchSelloshipLogs, checkShippingCharges } from '../../api/deliverySettingsApi';
 import { istDateTime } from '../../utils/istTime';
 
 // Checkout payment options; older saved settings get the COD charge / prepaid discount switched off
@@ -228,6 +229,52 @@ export const DeliveryPaymentsPage = () => {
   const [logStatusFilter, setLogStatusFilter] = useState('');
   const [logOrderSearch, setLogOrderSearch] = useState('');
   const [expandedLogId, setExpandedLogId] = useState(null);
+
+  // Shipping Rate Checker state
+  const [rateForm, setRateForm] = useState({
+    fromZipcode: '395004',
+    toZipcode: '',
+    shipmentWeightKg: '0.5',
+    paymentType: '0',
+    codValue: '500'
+  });
+  const [checkingRate, setCheckingRate] = useState(false);
+  const [rateResult, setRateResult] = useState(null);
+  const [rateError, setRateError] = useState('');
+
+  useEffect(() => {
+    const pin = selloshipForm.pickupAddress?.pincode;
+    if (pin && /^\d{6}$/.test(pin)) {
+      setRateForm((prev) => ({ ...prev, fromZipcode: pin }));
+    }
+  }, [selloshipForm.pickupAddress?.pincode]);
+
+  const handleCheckShippingRate = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    if (!/^\d{6}$/.test(rateForm.fromZipcode.trim()) || !/^\d{6}$/.test(rateForm.toZipcode.trim())) {
+      setRateError('Please enter valid 6-digit From and To pincodes.');
+      return;
+    }
+    setCheckingRate(true);
+    setRateError('');
+    setRateResult(null);
+    try {
+      const res = await checkShippingCharges({
+        fromZipcode: rateForm.fromZipcode.trim(),
+        toZipcode: rateForm.toZipcode.trim(),
+        shipmentWeightKg: Number(rateForm.shipmentWeightKg) || 0.5,
+        paymentType: rateForm.paymentType,
+        codValue: Number(rateForm.codValue) || 0
+      });
+      setRateResult(res);
+      loadSelloshipLogs();
+    } catch (err) {
+      setRateError(err.message || 'Could not fetch shipping charges from Selloship.');
+      loadSelloshipLogs();
+    } finally {
+      setCheckingRate(false);
+    }
+  };
 
   const loadSelloshipLogs = async (statusVal = logStatusFilter, orderVal = logOrderSearch) => {
     setLogsLoading(true);
@@ -783,6 +830,139 @@ export const DeliveryPaymentsPage = () => {
                 />
               </Field>
             </div>
+          </div>
+
+          {/* Shipping Rate Checker (Selloship /shipping_charges) */}
+          <div className={cardClass}>
+            <div>
+              <h3 className="font-bold text-sm text-stone-900 dark:text-stone-100">
+                Shipping Rate Checker (Pincode to Pincode)
+              </h3>
+              <p className="text-[11px] text-stone-400 mt-0.5">
+                Check exact Selloship delivery charges for any destination pincode before shipping.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
+              <Field label="From Pincode *">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={rateForm.fromZipcode}
+                  onChange={(e) => setRateForm({ ...rateForm, fromZipcode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                  placeholder="395004"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="To Pincode *">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={rateForm.toZipcode}
+                  onChange={(e) => setRateForm({ ...rateForm, toZipcode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                  placeholder="141001"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Weight (kg)">
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.05"
+                  value={rateForm.shipmentWeightKg}
+                  onChange={(e) => setRateForm({ ...rateForm, shipmentWeightKg: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Payment Type">
+                <CustomSelect
+                  value={rateForm.paymentType}
+                  onChange={(e) => setRateForm({ ...rateForm, paymentType: e.target.value })}
+                  options={[
+                    { value: '0', label: 'COD (0)' },
+                    { value: '1', label: 'Prepaid (1)' }
+                  ]}
+                />
+              </Field>
+              <Field label="COD / Order Value (₹)">
+                <input
+                  type="number"
+                  min="0"
+                  value={rateForm.codValue}
+                  onChange={(e) => setRateForm({ ...rateForm, codValue: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <button
+                type="button"
+                onClick={handleCheckShippingRate}
+                disabled={checkingRate}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-60 h-[38px]"
+              >
+                {checkingRate ? 'Checking...' : 'Check Charges'}
+              </button>
+            </div>
+
+            {rateError && (
+              <p className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2">
+                {rateError}
+              </p>
+            )}
+
+            {rateResult && (
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-2">
+                {(() => {
+                  const list = Array.isArray(rateResult)
+                    ? rateResult
+                    : Array.isArray(rateResult.data)
+                      ? rateResult.data
+                      : Array.isArray(rateResult.rates)
+                        ? rateResult.rates
+                        : Array.isArray(rateResult.couriers)
+                          ? rateResult.couriers
+                          : null;
+                  if (list && list.length > 0) {
+                    return (
+                      <div className="space-y-2">
+                        {rateResult.zone_id && (
+                          <p className="text-[11px] font-bold text-emerald-deep dark:text-emerald-400">
+                            Zone {rateResult.zone_id} • {list.length} Courier Option(s)
+                          </p>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {list.map((c, idx) => (
+                            <div key={idx} className="p-3 rounded-xl bg-white dark:bg-stone-900 border border-emerald-200/80 dark:border-emerald-800 flex items-center justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-stone-900 dark:text-stone-100">
+                                  {c.courierName || c.courier_name || c.name || `Courier #${idx + 1}`}
+                                </p>
+                                {(c.cod_charge > 0 || c.etd || c.estimated_delivery_days) && (
+                                  <p className="text-[11px] text-stone-400">
+                                    {c.cod_charge > 0 ? `+ ₹${c.cod_charge} COD charge` : ''}
+                                    {c.etd || c.estimated_delivery_days ? ` • ETA ${c.etd || c.estimated_delivery_days}` : ''}
+                                  </p>
+                                )}
+                              </div>
+                              <span className="font-extrabold text-sm text-emerald-deep dark:text-emerald-400 whitespace-nowrap">
+                                ₹{c.total_charges ?? c.shipping_charges ?? c.rate ?? c.charge ?? c.freight_charge ?? JSON.stringify(c)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="space-y-1.5">
+                      <p className="font-bold text-emerald-deep dark:text-emerald-400">Selloship Rate Response:</p>
+                      <pre className="text-[11px] font-mono bg-white dark:bg-stone-900 p-2.5 rounded-lg border overflow-x-auto">
+                        {JSON.stringify(rateResult, null, 2)}
+                      </pre>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
 
           {/* Outgoing Webhook URL */}

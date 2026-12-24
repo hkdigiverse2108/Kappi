@@ -249,7 +249,9 @@ async def _authed_request(
     path: str,
     *,
     json_body: dict | None = None,
+    form_data: dict | None = None,
     params: dict | None = None,
+    allow_any_200: bool = False,
     db=None,
     log_meta: dict | None = None,
 ) -> dict:
@@ -258,15 +260,20 @@ async def _authed_request(
     full_url = _build_full_url(url, params)
     meta = log_meta or {}
     action = meta.get("action", path.strip("/"))
+    logged_payload = form_data if form_data is not None else json_body
 
     for attempt in range(2):
         token = await authenticate(settings, force_refresh=(attempt > 0), db=db, log_meta=meta)
-        headers = {"Authorization": token, "Content-Type": "application/json"}
-        curl_cmd = _build_curl(method, full_url, headers, json_body)
+        headers = {"Authorization": token} if form_data is not None else {"Authorization": token, "Content-Type": "application/json"}
+        curl_cmd = _build_curl(method, full_url, headers, logged_payload)
         t0 = time.monotonic()
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=15.0)) as client:
-                resp = await client.request(method, url, headers=headers, json=json_body, params=params)
+                if form_data is not None:
+                    multipart = {k: (None, str(v)) for k, v in form_data.items()}
+                    resp = await client.request(method, url, headers=headers, files=multipart, params=params)
+                else:
+                    resp = await client.request(method, url, headers=headers, json=json_body, params=params)
         except httpx.RequestError as exc:
             dur = int((time.monotonic() - t0) * 1000)
             err = f"Could not reach Selloship API: {str(exc) or type(exc).__name__}"
@@ -319,7 +326,7 @@ async def _authed_request(
             )
             raise HTTPException(status_code=502, detail=err)
 
-        if resp.status_code >= 400 or (isinstance(data, dict) and not _is_success(data)):
+        if resp.status_code >= 400 or (isinstance(data, dict) and not allow_any_200 and not _is_success(data)):
             detail = _extract_error(data, f"Selloship request {path} failed (HTTP {resp.status_code})")
             if attempt == 0 and "token" in detail.lower():
                 continue
@@ -532,6 +539,40 @@ async def generate_manifest(settings: dict, awb_numbers: list[str], *, db=None, 
     return await _authed_request(settings, "POST", "/manifest", json_body={"awbNumbers": cleaned}, db=db, log_meta=log_meta)
 
 
+async def get_shipping_charges(
+    settings: dict,
+    *,
+    shipment_wt: float,
+    cod_value: float,
+    payment_type: str,
+    from_zipcode: str,
+    to_zipcode: str,
+    db=None,
+    log_meta: dict | None = None,
+):
+    if not settings.get("enabled"):
+        raise HTTPException(
+            status_code=400,
+            detail="Selloship integration is currently disabled. Enable it in Admin > Delivery & Payments.",
+        )
+    form_data = {
+        "shipment_wt": f"{float(shipment_wt):.2f}".rstrip("0").rstrip(".") or "0.5",
+        "cod_value": f"{float(cod_value):.2f}".rstrip("0").rstrip(".") or "0",
+        "payment_type": str(payment_type),
+        "from_zipcode": str(from_zipcode).strip(),
+        "to_zipcode": str(to_zipcode).strip(),
+    }
+    return await _authed_request(
+        settings,
+        "POST",
+        "/shipping_charges",
+        form_data=form_data,
+        allow_any_200=True,
+        db=db,
+        log_meta={"action": "Shipping Charges", **(log_meta or {})},
+    )
+
+
 def map_selloship_status(raw_status: str | None) -> str | None:
     if not raw_status:
         return None
@@ -542,6 +583,8 @@ def map_selloship_status(raw_status: str | None) -> str | None:
         "PROCESSING": "Packed",
         "READYTOSHIP": "Packed",
         "PICKUPSCHEDULED": "Packed",
+        "PICKUPPENDING": "Packed",
+        "OUTFORPICKUP": "Packed",
         "PICKUPS": "Packed",
         "PICKUP": "Packed",
         "PICKEDUP": "Shipped",

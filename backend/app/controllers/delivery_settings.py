@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, Query
 
 from app.database.db import get_database
 from app.repository import selloship_log as selloship_log_repo
-from app.schemas.delivery_settings import DeliverySettingsUpdate
+from app.schemas.delivery_settings import DeliverySettingsUpdate, ShippingChargesRequest
 from app.services import delivery_settings as delivery_settings_service
+from app.services import selloship as selloship_service
 from app.utils.dependencies import get_current_admin
 
 router = APIRouter(prefix="/api/delivery-settings", tags=["Delivery Settings"])
@@ -22,6 +23,20 @@ async def save_delivery_settings(body: DeliverySettingsUpdate, db=Depends(get_da
 @router.post("/test", dependencies=[Depends(get_current_admin)])
 async def test_delivery_connection(db=Depends(get_database)):
     return await delivery_settings_service.test_delivery_connection(db)
+
+
+@router.post("/shipping-charges", dependencies=[Depends(get_current_admin)])
+async def check_shipping_charges(body: ShippingChargesRequest, db=Depends(get_database)):
+    settings = await delivery_settings_service.get_delivery_settings(db)
+    return await selloship_service.get_shipping_charges(
+        settings,
+        shipment_wt=body.shipmentWeightKg,
+        cod_value=body.codValue,
+        payment_type=body.paymentType,
+        from_zipcode=body.fromZipcode,
+        to_zipcode=body.toZipcode,
+        db=db,
+    )
 
 
 @router.get("/logs", dependencies=[Depends(get_current_admin)])

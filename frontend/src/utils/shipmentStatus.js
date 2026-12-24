@@ -7,6 +7,8 @@ export const formatCarrierStage = (rawStatus) => {
     PROCESSING: 'Processing Shipment',
     READYTOSHIP: 'Ready to Ship',
     PICKUPSCHEDULED: 'Pickup Scheduled',
+    PICKUPPENDING: 'Pickup Pending',
+    OUTFORPICKUP: 'Out for Pickup',
     PICKUPS: 'Pickup Scheduled',
     PICKUP: 'Pickup Scheduled',
     PICKEDUP: 'Picked Up',

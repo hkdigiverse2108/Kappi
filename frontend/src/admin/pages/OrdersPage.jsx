@@ -29,7 +29,9 @@ import {
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
 import { syncAllTracking } from '../../api/orderApi';
+import { fetchDeliverySettings, checkShippingCharges } from '../../api/deliverySettingsApi';
 import { formatCarrierStage } from '../../utils/shipmentStatus';
+import { lookupPincode } from '../../utils/pincodeLookup';
 import { istDateTime } from '../../utils/istTime';
 import { useCartStore } from '../../store/useCartStore';
 import { DataTable } from '../components/common/DataTable';
@@ -279,12 +281,45 @@ export const OrdersPage = () => {
   const [bookCourierChoice, setBookCourierChoice] = useState('');
   const [bookCustomCourierName, setBookCustomCourierName] = useState('');
   const [bookCustomCourierId, setBookCustomCourierId] = useState('');
+  const [orderRatesLoading, setOrderRatesLoading] = useState(false);
+  const [orderRatesData, setOrderRatesData] = useState(null);
+  const [orderRatesError, setOrderRatesError] = useState('');
+
+  const fetchOrderShippingRates = async (order) => {
+    if (!order?.shippingAddress?.pincode) return;
+    setOrderRatesLoading(true);
+    setOrderRatesData(null);
+    setOrderRatesError('');
+    try {
+      const ds = await fetchDeliverySettings().catch(() => null);
+      const fromPin = ds?.pickupAddress?.pincode || '395004';
+      const wtKg = Math.max(0.05, Number(ds?.defaultWeightGrams || 500) / 1000);
+      const methodUpper = String(order.payment?.method || '').toUpperCase();
+      const isCod = /\bCOD\b/.test(methodUpper) || methodUpper.includes('CASH ON DELIVERY');
+      const isPaid = order.payment?.status === 'Paid';
+      const paymentType = isCod && !isPaid ? '0' : '1';
+      const codValue = paymentType === '0' ? Number(order.pricing?.total || 0) : 0;
+      const res = await checkShippingCharges({
+        fromZipcode: fromPin,
+        toZipcode: String(order.shippingAddress.pincode).trim(),
+        shipmentWeightKg: wtKg,
+        paymentType,
+        codValue
+      });
+      setOrderRatesData(res);
+    } catch (err) {
+      setOrderRatesError(err.message || 'Could not fetch shipping rates.');
+    } finally {
+      setOrderRatesLoading(false);
+    }
+  };
 
   const openBookShipmentModal = (order) => {
     setBookModalOrder(order);
     setBookCourierChoice('');
     setBookCustomCourierName('');
     setBookCustomCourierId('');
+    fetchOrderShippingRates(order);
   };
 
   const handleConfirmBookShipment = async (e) => {
@@ -440,8 +475,10 @@ export const OrdersPage = () => {
       phone: '',
       email: '',
       address: '',
+      address2: '',
       city: '',
       state: '',
+      country: 'India',
       pincode: '',
       paymentMethod: 'Cash on Delivery (COD)',
       // Picks the "Manual Order" category when there is one
@@ -566,10 +603,11 @@ export const OrdersPage = () => {
         },
         shippingAddress: {
           line1: manualForm.address.trim(),
+          line2: (manualForm.address2 || '').trim(),
           city: manualForm.city.trim(),
           state: manualForm.state.trim(),
           pincode: manualForm.pincode.trim(),
-          country: 'India'
+          country: (manualForm.country || 'India').trim() || 'India'
         },
         items: manualForm.items.map(({ productId, title, variant, price, quantity, image }) => ({
           productId: productId || '',
@@ -1286,15 +1324,15 @@ export const OrdersPage = () => {
 
               <div className="flex flex-wrap items-center gap-2">
                 {!selectedOrder.fulfillment?.awb && !['Cancelled', 'Delivered', 'RTO/Returned'].includes(selectedOrder.status) && (
-                  <button
-                    type="button"
-                    disabled={!!shippingBusy}
-                    onClick={() => openBookShipmentModal(selectedOrder)}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-60"
-                  >
-                    <Truck className="w-3.5 h-3.5" />
-                    <span>{shippingBusy === 'book' ? 'Booking Waybill...' : 'Book Shipment (Selloship)'}</span>
-                  </button>
+                    <button
+                      type="button"
+                      disabled={!!shippingBusy}
+                      onClick={() => openBookShipmentModal(selectedOrder)}
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-60"
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>{shippingBusy === 'book' ? 'Booking Waybill...' : 'Book Shipment (Selloship)'}</span>
+                    </button>
                 )}
 
                 {selectedOrder.fulfillment?.awb && (
@@ -1619,7 +1657,44 @@ export const OrdersPage = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className="font-semibold text-stone-700 dark:text-stone-300">Landmark / Area (Optional)</label>
+              <input
+                type="text"
+                value={manualForm.address2 || ''}
+                onChange={(e) => setManualForm({ ...manualForm, address2: e.target.value })}
+                placeholder="Near landmark, sector, area"
+                className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-stone-700 dark:text-stone-300">Pincode *</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={manualForm.pincode}
+                  onChange={async (e) => {
+                    const clean = e.target.value.replace(/\D/g, '').slice(0, 6);
+                    setManualForm((prev) => ({ ...prev, pincode: clean }));
+                    if (clean.length === 6) {
+                      const info = await lookupPincode(clean);
+                      if (info.valid) {
+                        setManualForm((prev) => ({
+                          ...prev,
+                          city: info.city || prev.city,
+                          state: info.state || prev.state,
+                          country: info.country || prev.country || 'India'
+                        }));
+                      }
+                    }
+                  }}
+                  placeholder="6-digit PIN"
+                  className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl"
+                />
+              </div>
               <div className="space-y-1">
                 <label className="font-semibold text-stone-700 dark:text-stone-300">City *</label>
                 <input
@@ -1639,11 +1714,11 @@ export const OrdersPage = () => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-semibold text-stone-700 dark:text-stone-300">Pincode *</label>
+                <label className="font-semibold text-stone-700 dark:text-stone-300">Country *</label>
                 <input
                   type="text"
-                  value={manualForm.pincode}
-                  onChange={(e) => setManualForm({ ...manualForm, pincode: e.target.value })}
+                  value={manualForm.country || 'India'}
+                  onChange={(e) => setManualForm({ ...manualForm, country: e.target.value })}
                   className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl"
                 />
               </div>
@@ -1977,12 +2052,12 @@ export const OrdersPage = () => {
         </div>
       )}
 
-      {/* Book Shipment (Select Delivery Partner) Modal */}
+      {/* Book Shipment (Select Delivery Partner + Live Rate Check) Modal */}
       {bookModalOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-sm">
           <form
             onSubmit={handleConfirmBookShipment}
-            className="w-full max-w-md bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-lg bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -1990,7 +2065,7 @@ export const OrdersPage = () => {
                   Book Shipment ({bookModalOrder.orderNumber})
                 </h3>
                 <p className="text-[11px] text-stone-500 mt-0.5">
-                  Choose which delivery partner Selloship should assign for this parcel.
+                  To Pincode {bookModalOrder.shippingAddress?.pincode} • {bookModalOrder.payment?.method}
                 </p>
               </div>
               <button
@@ -2000,6 +2075,64 @@ export const OrdersPage = () => {
               >
                 <XCircle className="w-5 h-5" />
               </button>
+            </div>
+
+            {/* Live Selloship Shipping Charges for this Order */}
+            <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-stone-700 dark:text-stone-200">
+                  Selloship Shipping Charges {orderRatesData?.zone_id ? `(Zone ${orderRatesData.zone_id})` : ''}
+                </span>
+                <button
+                  type="button"
+                  disabled={orderRatesLoading}
+                  onClick={() => fetchOrderShippingRates(bookModalOrder)}
+                  className="text-[11px] font-semibold text-emerald-deep dark:text-emerald-400 hover:underline disabled:opacity-50"
+                >
+                  {orderRatesLoading ? 'Checking...' : 'Refresh Rates'}
+                </button>
+              </div>
+
+              {orderRatesLoading && (
+                <p className="text-[11px] text-stone-400">Checking live Selloship charges for {bookModalOrder.shippingAddress?.pincode}...</p>
+              )}
+              {!orderRatesLoading && orderRatesError && (
+                <p className="text-[11px] text-rose-600">{orderRatesError}</p>
+              )}
+              {!orderRatesLoading && Array.isArray(orderRatesData?.data) && orderRatesData.data.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                  {orderRatesData.data.map((c, idx) => {
+                    const name = c.courier_name || c.courierName || c.name || '';
+                    const isSelected = bookCourierChoice === name || (bookCourierChoice === '__custom__' && bookCustomCourierName === name);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setBookCourierChoice('__custom__');
+                          setBookCustomCourierName(name);
+                          setBookCustomCourierId(String(c.courier_id || ''));
+                        }}
+                        className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                          isSelected
+                            ? 'border-emerald-deep bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-500/40'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:border-emerald-400'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-stone-900 dark:text-stone-100 truncate">{name}</p>
+                          {c.cod_charge > 0 && (
+                            <p className="text-[10px] text-stone-400">+ ₹{c.cod_charge} COD fee</p>
+                          )}
+                        </div>
+                        <span className="font-extrabold text-emerald-deep dark:text-emerald-400 whitespace-nowrap">
+                          ₹{c.charge ?? c.total_charges ?? c.rate}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
