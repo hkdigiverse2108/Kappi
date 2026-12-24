@@ -323,7 +323,8 @@ async def create_manual_order(db, data: dict, background_tasks: BackgroundTasks,
     subtotal = _round(sum(i["price"] * i["quantity"] for i in items))
     shipping_fee = _shipping_fee(await get_cart_offers(db), subtotal)
     total = subtotal + shipping_fee
-    is_cod = "COD" in data["paymentMethod"]
+    method_upper = str(data["paymentMethod"]).upper()
+    is_cod = bool(re.search(r"\bCOD\b", method_upper)) or "CASH ON DELIVERY" in method_upper
     now = _now()
     order = {
         "id": f"ord-{uuid.uuid4().hex[:12]}",
@@ -731,15 +732,17 @@ async def generate_manifest_for_orders(db, order_ids: list[str]) -> dict:
     manifest_num = res.get("manifestNumber")
     manifest_url = res.get("manifestDownloadUrl") or ""
 
+    now = _now()
     for o in orders:
-        await order_repo.update_order(
-            db,
-            o["id"],
-            {
-                "fulfillment.manifestNumber": manifest_num,
-                "fulfillment.manifestUrl": manifest_url,
-            },
-        )
+        changes = {
+            "fulfillment.manifestNumber": manifest_num,
+            "fulfillment.manifestUrl": manifest_url,
+            "fulfillment.lastSyncedAt": now,
+        }
+        cur_cs = str((o.get("fulfillment") or {}).get("lastCarrierStatus") or "").upper()
+        if not cur_cs or cur_cs == "MANIFESTED":
+            changes["fulfillment.lastCarrierStatus"] = "PICKUP_SCHEDULED"
+        await order_repo.update_order(db, o["id"], changes)
     return {
         "manifestNumber": manifest_num,
         "manifestDownloadUrl": manifest_url,

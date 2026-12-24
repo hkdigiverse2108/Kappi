@@ -48,6 +48,7 @@ class DeliverySettingsUpdate(BaseModel):
 
 
 class ShipOrderRequest(BaseModel):
+    orderCode: str | None = None
     courierId: str = ""
     courierName: str = ""
     serviceType: Literal["Air", "Surface"] | None = None

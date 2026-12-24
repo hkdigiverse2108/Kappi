@@ -398,7 +398,7 @@ def build_waybill_payload(settings: dict, order: dict, overrides: dict | None = 
     shipping = order.get("shippingAddress") or {}
     delivery_addr = {
         "name": customer.get("name", ""),
-        "email": customer.get("email") or "",
+        "email": customer.get("email") or pickup.get("email") or "orders@kapeeenterprise.com",
         "phone": customer.get("phone", ""),
         "address1": shipping.get("line1", ""),
         "address2": shipping.get("line2", ""),
@@ -408,7 +408,8 @@ def build_waybill_payload(settings: dict, order: dict, overrides: dict | None = 
         "country": shipping.get("country", "India"),
     }
 
-    is_cod = "COD" in str(order.get("payment", {}).get("method", "")).upper()
+    method_upper = str(order.get("payment", {}).get("method", "")).upper()
+    is_cod = bool(re.search(r"\bCOD\b", method_upper)) or "CASH ON DELIVERY" in method_upper
     is_paid = order.get("payment", {}).get("status") == "Paid"
     total_amount = float(order.get("pricing", {}).get("total") or 0)
     collectable = total_amount if (is_cod and not is_paid) else 0.0
@@ -431,9 +432,12 @@ def build_waybill_payload(settings: dict, order: dict, overrides: dict | None = 
     breadth = overrides.get("breadthCm") or settings.get("defaultBreadthCm") or 15
     height = overrides.get("heightCm") or settings.get("defaultHeightCm") or 10
 
+    order_code = str(overrides.get("orderCode") or order["orderNumber"]).strip()
+    courier_id = overrides["courierId"] if "courierId" in overrides else (settings.get("defaultCourierId") or "")
+    courier_name = overrides["courierName"] if "courierName" in overrides else (settings.get("defaultCourierName") or "")
     payload = {
         "Shipment": {
-            "orderCode": order["orderNumber"],
+            "orderCode": order_code,
             "invoiceCode": order["orderNumber"],
             "items": items,
             "height": str(height),
@@ -442,8 +446,8 @@ def build_waybill_payload(settings: dict, order: dict, overrides: dict | None = 
             "weight": str(weight),
         },
         "isLablePdf": bool(settings.get("isLabelPdf", True)),
-        "courierId": (overrides.get("courierId") or settings.get("defaultCourierId") or "").strip(),
-        "courierName": (overrides.get("courierName") or settings.get("defaultCourierName") or "").strip(),
+        "courierId": str(courier_id).strip(),
+        "courierName": str(courier_name).strip(),
         "currencyCode": "INR",
         "paymentMode": "COD" if is_cod else "PREPAID",
         "serviceType": overrides.get("serviceType") or settings.get("serviceType") or "Air",

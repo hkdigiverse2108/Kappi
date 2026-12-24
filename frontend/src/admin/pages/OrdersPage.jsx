@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
 import { syncAllTracking } from '../../api/orderApi';
+import { formatCarrierStage } from '../../utils/shipmentStatus';
 import { istDateTime } from '../../utils/istTime';
 import { useCartStore } from '../../store/useCartStore';
 import { DataTable } from '../components/common/DataTable';
@@ -272,6 +273,46 @@ export const OrdersPage = () => {
   // Cancel order / AWB confirmation popup (prevents accidental clicks)
   const [cancelConfirm, setCancelConfirm] = useState(null);
   const [bulkSyncing, setBulkSyncing] = useState(false);
+  const [rowBusy, setRowBusy] = useState({}); // { [orderId]: 'book' | 'sync' }
+  // Book Shipment modal: lets admin choose Delivery Partner (Auto / Delhivery Express / Shadowfax / Custom)
+  const [bookModalOrder, setBookModalOrder] = useState(null);
+  const [bookCourierChoice, setBookCourierChoice] = useState('');
+  const [bookCustomCourierName, setBookCustomCourierName] = useState('');
+  const [bookCustomCourierId, setBookCustomCourierId] = useState('');
+
+  const openBookShipmentModal = (order) => {
+    setBookModalOrder(order);
+    setBookCourierChoice('');
+    setBookCustomCourierName('');
+    setBookCustomCourierId('');
+  };
+
+  const handleConfirmBookShipment = async (e) => {
+    e.preventDefault();
+    if (!bookModalOrder || shippingBusy) return;
+    const isCustom = bookCourierChoice === '__custom__';
+    const courierName = isCustom ? bookCustomCourierName.trim() : bookCourierChoice;
+    const courierId = isCustom ? bookCustomCourierId.trim() : '';
+    if (isCustom && !courierName && !courierId) {
+      addToast({ type: 'error', title: 'Courier Required', message: 'Please enter a courier name or ID.' });
+      return;
+    }
+    setShippingBusy('book');
+    try {
+      const saved = await shipOrder(bookModalOrder.id, { courierName, courierId });
+      if (saved) {
+        if (selectedOrder?.id === saved.id) openOrder(saved);
+        addToast({
+          type: 'success',
+          title: 'Waybill Booked',
+          message: `AWB ${saved.fulfillment?.awb} generated via ${saved.fulfillment?.courier}.`
+        });
+        setBookModalOrder(null);
+      }
+    } finally {
+      setShippingBusy('');
+    }
+  };
 
   const handleBulkSyncTracking = async () => {
     if (bulkSyncing) return;
@@ -658,6 +699,16 @@ export const OrdersPage = () => {
       cell: (row) => (
         <div className="space-y-1">
           <StatusBadge status={row.status} />
+          {(row.fulfillment?.lastCarrierStatus || row.fulfillment?.manifestNumber) && (
+            <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+              {row.fulfillment?.manifestNumber &&
+              (!row.fulfillment?.lastCarrierStatus ||
+                String(row.fulfillment.lastCarrierStatus).toUpperCase() === 'MANIFESTED')
+                ? `Pickup Scheduled (Manifest #${row.fulfillment.manifestNumber})`
+                : formatCarrierStage(row.fulfillment?.lastCarrierStatus)}
+              {row.fulfillment?.lastLocation ? ` • ${row.fulfillment.lastLocation}` : ''}
+            </p>
+          )}
           {row.fulfillment?.awb && (
             <p className="text-[10px] font-mono text-stone-400">
               {row.fulfillment.courier ? `${row.fulfillment.courier} • ` : ''}
@@ -680,6 +731,71 @@ export const OrdersPage = () => {
           >
             <Eye className="w-4 h-4" />
           </button>
+          {!row.fulfillment?.awb && !['Cancelled', 'Delivered', 'RTO/Returned'].includes(row.status) && (
+            <button
+              type="button"
+              disabled={!!rowBusy[row.id]}
+              onClick={() => openBookShipmentModal(row)}
+              className="p-1.5 rounded-lg text-emerald-deep dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Step 1: Book Shipment (Selloship)"
+            >
+              <Truck className="w-4 h-4" />
+            </button>
+          )}
+          {row.fulfillment?.awb &&
+            !row.fulfillment?.manifestNumber &&
+            !['Shipped', 'Out for delivery', 'Delivered', 'Cancelled', 'RTO/Returned'].includes(row.status) && (
+              <button
+                type="button"
+                disabled={!!rowBusy[row.id]}
+                onClick={async () => {
+                  setRowBusy((prev) => ({ ...prev, [row.id]: 'manifest' }));
+                  try {
+                    const res = await generateOrderManifest([row.id]);
+                    if (res) {
+                      addToast({
+                        type: 'success',
+                        title: 'Pickup Scheduled (Manifest)',
+                        message: `Manifest #${res.manifestNumber} generated for ${row.orderNumber}.`
+                      });
+                    }
+                  } finally {
+                    setRowBusy((prev) => ({ ...prev, [row.id]: '' }));
+                  }
+                }}
+                className="p-1.5 rounded-lg text-violet-700 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Step 2: Generate Manifest / Schedule Pickup"
+              >
+                <FileText className={`w-4 h-4 ${rowBusy[row.id] === 'manifest' ? 'animate-pulse' : ''}`} />
+              </button>
+            )}
+          {row.fulfillment?.awb &&
+            (row.fulfillment?.manifestNumber ||
+              ['Shipped', 'Out for delivery', 'Delivered', 'Cancelled', 'RTO/Returned'].includes(row.status)) && (
+              <button
+                type="button"
+                disabled={!!rowBusy[row.id]}
+                onClick={async () => {
+                  setRowBusy((prev) => ({ ...prev, [row.id]: 'sync' }));
+                  try {
+                    const saved = await syncOrderTracking(row.id);
+                    if (saved) {
+                      addToast({
+                        type: 'success',
+                        title: 'Status Checked',
+                        message: `${saved.orderNumber}: ${saved.fulfillment?.lastCarrierStatus || saved.status}`
+                      });
+                    }
+                  } finally {
+                    setRowBusy((prev) => ({ ...prev, [row.id]: '' }));
+                  }
+                }}
+                className="p-1.5 rounded-lg text-stone-500 hover:text-emerald-deep dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Check / Sync Selloship Status"
+              >
+                <RefreshCw className={`w-4 h-4 ${rowBusy[row.id] === 'sync' ? 'animate-spin' : ''}`} />
+              </button>
+            )}
           <button
             type="button"
             disabled={!!billBusy}
@@ -848,18 +964,36 @@ export const OrdersPage = () => {
           </div>
         }
         onRowClick={(row) => openOrder(row)}
-        bulkActions={(selectedIds, clear) => (
+        bulkActions={(selectedIds, clear) => {
+          const selectedOrders = orders.filter((o) => selectedIds.includes(o.id));
+          const eligibleForShip = selectedOrders.filter((o) =>
+            ['Pending', 'Confirmed', 'Packed'].includes(o.status)
+          );
+          return (
           <>
             <button
               onClick={() => {
-                selectedIds.forEach((id) => updateOrderStatus(id, 'Shipped'));
+                if (!eligibleForShip.length) {
+                  addToast({
+                    type: 'info',
+                    title: 'No Eligible Orders',
+                    message: 'Cancelled, Delivered, RTO, or already Shipped orders cannot be bulk shipped.'
+                  });
+                  return;
+                }
+                eligibleForShip.forEach((o) => updateOrderStatus(o.id, 'Shipped'));
                 triggerKapeeCelebration();
-                addToast({ type: 'success', title: 'Bulk Shipped', message: `Marked ${selectedIds.length} orders as Shipped.` });
+                const skipped = selectedOrders.length - eligibleForShip.length;
+                addToast({
+                  type: 'success',
+                  title: 'Bulk Shipped',
+                  message: `Marked ${eligibleForShip.length} order(s) as Shipped${skipped ? ` (${skipped} cancelled/completed skipped)` : ''}.`
+                });
                 clear();
               }}
               className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
             >
-              Bulk Ship
+              Bulk Ship ({eligibleForShip.length})
             </button>
             <button
               onClick={() =>
@@ -878,7 +1012,8 @@ export const OrdersPage = () => {
               Delete Selected
             </button>
           </>
-        )}
+          );
+        }}
       />
 
       {/* Order Detail Drawer */}
@@ -911,29 +1046,67 @@ export const OrdersPage = () => {
           <div className="space-y-6">
             {/* Animated Status Stepper */}
             <div className="bg-stone-50 dark:bg-stone-800/50 p-4 rounded-2xl border border-stone-200/60 dark:border-stone-800 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
                   Fulfillment Pipeline
                 </span>
-                <StatusBadge status={selectedOrder.status} />
+                <div className="flex items-center gap-2">
+                  {selectedOrder.status === 'Cancelled' && selectedOrder.cancelledBy && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800">
+                      Cancelled by {selectedOrder.cancelledBy}
+                    </span>
+                  )}
+                  <StatusBadge status={selectedOrder.status} />
+                </div>
               </div>
 
               {/* Stepper bubbles */}
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-1 gap-y-2 text-center pt-2">
-                {['Pending', 'Confirmed', 'Packed', 'Shipped', 'Out for delivery', 'Delivered'].map((st, i) => {
-                  const steps = ['Pending', 'Confirmed', 'Packed', 'Shipped', 'Out for delivery', 'Delivered'];
-                  const curIdx = steps.indexOf(selectedOrder.status);
-                  const isDone = curIdx >= i;
-                  return (
-                    <div key={st} className="space-y-1">
-                      <div className={`h-2 rounded-full transition-all ${isDone ? 'bg-emerald-600' : 'bg-stone-200 dark:bg-stone-700'}`} />
-                      <span className={`text-[10px] font-semibold block truncate ${isDone ? 'text-emerald-deep dark:text-emerald-400 font-bold' : 'text-stone-400'}`}>
-                        {st}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              {(() => {
+                const baseSteps = ['Pending', 'Confirmed', 'Packed', 'Shipped', 'Out for delivery', 'Delivered'];
+                const isCancelled = selectedOrder.status === 'Cancelled';
+                const isRto = selectedOrder.status === 'RTO/Returned';
+                const historySteps = (selectedOrder.statusHistory || []).map((h) => h.status);
+                const maxReachedIdx = isCancelled || isRto
+                  ? baseSteps.reduce((max, st, idx) => (historySteps.includes(st) ? idx : max), 0)
+                  : baseSteps.indexOf(selectedOrder.status);
+                const steps = isCancelled
+                  ? [...baseSteps.slice(0, maxReachedIdx + 1), 'Cancelled']
+                  : isRto
+                    ? [...baseSteps.slice(0, maxReachedIdx + 1), 'RTO/Returned']
+                    : baseSteps;
+                return (
+                  <div className={`grid gap-x-1 gap-y-2 text-center pt-2 ${steps.length <= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-6'}`}>
+                    {steps.map((st, i) => {
+                      const isTerminalStop = st === 'Cancelled' || st === 'RTO/Returned';
+                      const isDone = isTerminalStop || i <= maxReachedIdx;
+                      const barColor =
+                        st === 'Cancelled'
+                          ? 'bg-rose-600'
+                          : st === 'RTO/Returned'
+                            ? 'bg-orange-500'
+                            : isDone
+                              ? 'bg-emerald-600'
+                              : 'bg-stone-200 dark:bg-stone-700';
+                      const textColor =
+                        st === 'Cancelled'
+                          ? 'text-rose-600 dark:text-rose-400 font-bold'
+                          : st === 'RTO/Returned'
+                            ? 'text-orange-600 dark:text-orange-400 font-bold'
+                            : isDone
+                              ? 'text-emerald-deep dark:text-emerald-400 font-bold'
+                              : 'text-stone-400';
+                      return (
+                        <div key={st} className="space-y-1">
+                          <div className={`h-2 rounded-full transition-all ${barColor}`} />
+                          <span className={`text-[10px] font-semibold block truncate ${textColor}`}>
+                            {st}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Customer & Shipping */}
@@ -1112,23 +1285,11 @@ export const OrdersPage = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {!selectedOrder.fulfillment?.awb && !['Cancelled', 'Delivered'].includes(selectedOrder.status) && (
+                {!selectedOrder.fulfillment?.awb && !['Cancelled', 'Delivered', 'RTO/Returned'].includes(selectedOrder.status) && (
                   <button
                     type="button"
                     disabled={!!shippingBusy}
-                    onClick={async () => {
-                      setShippingBusy('book');
-                      const saved = await shipOrder(selectedOrder.id);
-                      setShippingBusy('');
-                      if (saved) {
-                        openOrder(saved);
-                        addToast({
-                          type: 'success',
-                          title: 'Waybill Booked',
-                          message: `AWB ${saved.fulfillment?.awb} generated via ${saved.fulfillment?.courier}.`
-                        });
-                      }
-                    }}
+                    onClick={() => openBookShipmentModal(selectedOrder)}
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-60"
                   >
                     <Truck className="w-3.5 h-3.5" />
@@ -1813,6 +1974,98 @@ export const OrdersPage = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Book Shipment (Select Delivery Partner) Modal */}
+      {bookModalOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-sm">
+          <form
+            onSubmit={handleConfirmBookShipment}
+            className="w-full max-w-md bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl p-6 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-serif font-bold text-ink dark:text-stone-100">
+                  Book Shipment ({bookModalOrder.orderNumber})
+                </h3>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  Choose which delivery partner Selloship should assign for this parcel.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBookModalOrder(null)}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-stone-700 dark:text-stone-300 block">
+                Delivery Partner
+              </label>
+              <CustomSelect
+                value={bookCourierChoice}
+                onChange={(e) => setBookCourierChoice(e.target.value)}
+                options={[
+                  { value: '', label: 'Auto-Assign (Selloship Priority)' },
+                  { value: 'Delhivery Express', label: 'Delhivery Express' },
+                  { value: 'Shadowfax', label: 'Shadowfax' },
+                  { value: 'Blue Dart', label: 'Blue Dart' },
+                  { value: 'Xpressbees', label: 'Xpressbees' },
+                  { value: 'DTDC', label: 'DTDC' },
+                  { value: 'Ekart', label: 'Ekart' },
+                  { value: '__custom__', label: 'Other / Custom Courier...' }
+                ]}
+              />
+            </div>
+
+            {bookCourierChoice === '__custom__' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-stone-700 dark:text-stone-300">Courier Name *</label>
+                  <input
+                    type="text"
+                    value={bookCustomCourierName}
+                    onChange={(e) => setBookCustomCourierName(e.target.value)}
+                    placeholder="e.g. Delhivery Express"
+                    className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-stone-700 dark:text-stone-300">Courier ID (optional)</label>
+                  <input
+                    type="text"
+                    value={bookCustomCourierId}
+                    onChange={(e) => setBookCustomCourierId(e.target.value)}
+                    placeholder="e.g. 12"
+                    className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={shippingBusy === 'book'}
+                onClick={() => setBookModalOrder(null)}
+                className="px-4 py-2 rounded-xl font-semibold text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={shippingBusy === 'book'}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold bg-emerald-deep hover:bg-emerald-800 text-white shadow-sm disabled:opacity-60"
+              >
+                <Truck className="w-3.5 h-3.5" />
+                <span>{shippingBusy === 'book' ? 'Booking Waybill...' : 'Confirm & Book'}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

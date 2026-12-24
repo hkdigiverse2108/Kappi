@@ -29,6 +29,7 @@ import { useUserStore } from '../store/useUserStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { confirmDelete } from '../store/useConfirmStore';
 import { cancelMyOrder } from '../api/orderApi';
+import { formatCarrierStage } from '../utils/shipmentStatus';
 
 export const Account = () => {
   const [searchParams] = useSearchParams();
@@ -343,9 +344,17 @@ export const Account = () => {
 
                       <div className="flex flex-col sm:items-end gap-2 w-full sm:w-auto">
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-soft text-emerald-deep flex items-center gap-1">
-                          <CheckCircle className="w-3.5 h-3.5 text-success" /> {order.status}
+                          <CheckCircle className="w-3.5 h-3.5 text-success" />{' '}
+                          {order.lastCarrierStatus && order.status !== 'Cancelled'
+                            ? formatCarrierStage(order.lastCarrierStatus)
+                            : order.status}
                           {order.status === 'Cancelled' && order.cancelledBy ? ` (${order.cancelledBy})` : ''}
                         </span>
+                        {order.lastLocation && (
+                          <span className="text-[11px] text-emerald-deep font-medium">
+                            Location: {order.lastLocation}
+                          </span>
+                        )}
                         {(order.carrier || order.trackingNumber) && (
                           <span className="text-[11px] text-muted">
                             {order.carrier ? `${order.carrier}` : 'Courier'}

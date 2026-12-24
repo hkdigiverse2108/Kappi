@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { trackOrder, toCustomerOrder } from '../api/orderApi';
+import { formatCarrierStage } from '../utils/shipmentStatus';
 import { istShortDateTime } from '../utils/istTime';
 
 // Each stage lists the order statuses that mean the parcel has reached it
@@ -137,7 +138,7 @@ export const TrackOrder = () => {
               <p className="text-[11px] text-emerald-deep font-medium mt-1 flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {orderDetails.lastCarrierStatus ? `${orderDetails.lastCarrierStatus}` : ''}
+                  {orderDetails.lastCarrierStatus ? formatCarrierStage(orderDetails.lastCarrierStatus) : ''}
                   {orderDetails.lastLocation ? ` • ${orderDetails.lastLocation}` : ''}
                 </span>
               </p>
@@ -145,7 +146,11 @@ export const TrackOrder = () => {
           </div>
           <div className="bg-emerald-soft px-4 py-2.5 rounded-2xl text-left sm:text-right">
             <span className="text-[11px] text-emerald-deep font-bold">Current Status</span>
-            <p className="text-xs sm:text-sm font-bold text-ink">{orderDetails.status}</p>
+            <p className="text-xs sm:text-sm font-bold text-ink">
+              {orderDetails.lastCarrierStatus && !isStopped
+                ? formatCarrierStage(orderDetails.lastCarrierStatus)
+                : orderDetails.status}
+            </p>
           </div>
         </div>
 
