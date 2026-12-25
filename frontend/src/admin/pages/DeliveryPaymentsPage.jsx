@@ -912,7 +912,7 @@ export const DeliveryPaymentsPage = () => {
             {rateResult && (
               <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-2">
                 {(() => {
-                  const list = Array.isArray(rateResult)
+                  const rawList = Array.isArray(rateResult)
                     ? rateResult
                     : Array.isArray(rateResult.data)
                       ? rateResult.data
@@ -921,6 +921,8 @@ export const DeliveryPaymentsPage = () => {
                         : Array.isArray(rateResult.couriers)
                           ? rateResult.couriers
                           : null;
+                  const rateAmount = (c) => Number(c.total_charges ?? c.shipping_charges ?? c.rate ?? c.charge ?? c.freight_charge ?? Infinity);
+                  const list = rawList ? [...rawList].sort((a, b) => rateAmount(a) - rateAmount(b)) : null;
                   if (list && list.length > 0) {
                     return (
                       <div className="space-y-2">

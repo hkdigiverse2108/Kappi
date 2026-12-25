@@ -2101,7 +2101,13 @@ export const OrdersPage = () => {
               )}
               {!orderRatesLoading && Array.isArray(orderRatesData?.data) && orderRatesData.data.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
-                  {orderRatesData.data.map((c, idx) => {
+                  {[...orderRatesData.data]
+                    .sort(
+                      (a, b) =>
+                        Number(a.charge ?? a.total_charges ?? a.rate ?? Infinity) -
+                        Number(b.charge ?? b.total_charges ?? b.rate ?? Infinity)
+                    )
+                    .map((c, idx) => {
                     const name = c.courier_name || c.courierName || c.name || '';
                     const isSelected = bookCourierChoice === name || (bookCourierChoice === '__custom__' && bookCustomCourierName === name);
                     return (
