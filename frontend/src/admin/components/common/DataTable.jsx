@@ -84,13 +84,11 @@ export const DataTable = ({
     return result;
   }, [data, searchTerm, activeFilter, sortConfig]);
 
-  // Back to the first page when the list itself changes (e.g. a filter outside the table)
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [data]);
-
-  // Pagination
+  // Pagination — keep current page during background refreshes; only clamp if totalPages shrinks below currentPage
   const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
+  useEffect(() => {
+    setCurrentPage((p) => (p > totalPages ? totalPages : p));
+  }, [totalPages]);
   const paginatedData = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredData.slice(start, start + pageSize);
