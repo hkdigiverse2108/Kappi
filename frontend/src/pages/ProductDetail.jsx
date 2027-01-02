@@ -55,6 +55,7 @@ import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { useUIStore } from '../store/useUIStore';
 import { fetchProductPage } from '../api/productApi';
+import { submitProductReview } from '../api/reviewApi';
 import { describeCoupon } from '../utils/coupons';
 import { isOutOfStock, isLowStock, isVariantAvailable, maxPacks, isStockTracked } from '../utils/stock';
 import { NotFound } from './NotFound';
@@ -76,7 +77,7 @@ const toEmbedUrl = (url) => {
 const reviewTime = (rev) => Date.parse(rev.date) || 0;
 
 // Product page content; all data comes from the backend via ProductDetail below
-const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAlsoLikeProducts }) => {
+const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandidates, youMayAlsoLikeProducts }) => {
   const navigate = useNavigate();
 
   // All sections below are edited per product in Admin > Products
@@ -146,9 +147,48 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
   // Reviews filter & sort state
   const [reviewSort, setReviewSort] = useState('recent');
   const [writeReviewOpen, setWriteReviewOpen] = useState(false);
+  const [newReviewRating, setNewReviewRating] = useState(5);
   const [newReviewAuthor, setNewReviewAuthor] = useState('');
   const [newReviewComment, setNewReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [reviewSuccess, setReviewSuccess] = useState('');
   const [copiedCoupon, setCopiedCoupon] = useState('');
+
+  const handleSubmitReview = async (e) => {
+    e?.preventDefault();
+    const author = newReviewAuthor.trim();
+    const comment = newReviewComment.trim();
+    if (author.length < 2) {
+      setReviewError('Please enter your full name.');
+      return;
+    }
+    if (comment.length < 2) {
+      setReviewError('Please write your review before submitting.');
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewError('');
+    try {
+      const saved = await submitProductReview({
+        productId: product.id,
+        author,
+        rating: newReviewRating,
+        comment
+      });
+      onReviewAdded?.(saved);
+      setWriteReviewOpen(false);
+      setNewReviewAuthor('');
+      setNewReviewComment('');
+      setNewReviewRating(5);
+      setReviewSuccess('Your review has been added!');
+      setTimeout(() => setReviewSuccess(''), 4000);
+    } catch (err) {
+      setReviewError(err.message || 'Could not submit review. Please try again.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   // Everything in the reviews section comes from this product's approved reviews
   const reviewCount = reviews.length;
@@ -1167,6 +1207,13 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
             </button>
           </div>
 
+          {reviewSuccess && (
+            <div className="mb-4 px-4 py-2.5 rounded-xl bg-emerald/10 border border-emerald/20 text-xs font-semibold text-emerald-900 flex items-center gap-2">
+              <Check className="w-4 h-4 text-emerald shrink-0" />
+              <span>{reviewSuccess}</span>
+            </div>
+          )}
+
           {/* Customer photos from this product's reviews */}
           {reviewPhotos.length > 0 && (
             <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 sm:gap-2.5 rounded-2xl overflow-hidden bg-gray-50 p-2 sm:p-3 border border-gray-200">
@@ -1315,12 +1362,24 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <form onSubmit={handleSubmitReview} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold text-ink mb-1">Your Overall Rating:</label>
-                <div className="flex gap-1 text-emerald-deep text-lg cursor-pointer">
+                <div className="flex gap-1 text-lg">
                   {[1, 2, 3, 4, 5].map((s) => (
-                    <Star key={s} className="w-6 h-6 fill-current text-emerald-deep" />
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setNewReviewRating(s)}
+                      aria-label={`Rate ${s} star${s > 1 ? 's' : ''}`}
+                      className="p-0.5 cursor-pointer transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`w-6 h-6 ${
+                          s <= newReviewRating ? 'fill-current text-emerald-deep' : 'text-stone-300'
+                        }`}
+                      />
+                    </button>
                   ))}
                 </div>
               </div>
@@ -1329,6 +1388,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 <label className="block font-bold text-ink mb-1">Your Full Name:</label>
                 <input
                   type="text"
+                  required
                   value={newReviewAuthor}
                   onChange={(e) => setNewReviewAuthor(e.target.value)}
                   placeholder="e.g. Vishakha Patel"
@@ -1340,6 +1400,7 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 <label className="block font-bold text-ink mb-1">Your Review:</label>
                 <textarea
                   rows={3}
+                  required
                   value={newReviewComment}
                   onChange={(e) => setNewReviewComment(e.target.value)}
                   placeholder="Share your cleaning results, surface experience, or tips..."
@@ -1347,16 +1408,18 @@ const ProductDetailView = ({ product, reviews, coupons, fbtCandidates, youMayAls
                 />
               </div>
 
+              {reviewError && (
+                <p className="text-xs font-semibold text-rose-600">{reviewError}</p>
+              )}
+
               <button
-                onClick={() => {
-                  alert('Thank you! Your verified review has been submitted.');
-                  setWriteReviewOpen(false);
-                }}
-                className="btn-primary w-full text-xs py-3 font-bold"
+                type="submit"
+                disabled={reviewSubmitting}
+                className="btn-primary w-full text-xs py-3 font-bold disabled:opacity-60"
               >
-                Submit Review
+                {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
               </button>
-            </div>
+            </form>
           </div>
         </div>
       )}
@@ -1453,11 +1516,21 @@ export const ProductDetail = () => {
   if (notFound) return <NotFound />;
   if (!page) return null;
 
+  const handleReviewAdded = (newRev) => {
+    setPage((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, reviews: [newRev, ...(prev.reviews || [])] };
+      productPageCache.set(slug, updated);
+      return updated;
+    });
+  };
+
   return (
     <ProductDetailView
       key={page.product.id}
       product={page.product}
       reviews={page.reviews || []}
+      onReviewAdded={handleReviewAdded}
       coupons={page.coupons || []}
       fbtCandidates={page.frequentlyBoughtTogether || []}
       youMayAlsoLikeProducts={page.youMayAlsoLike || []}

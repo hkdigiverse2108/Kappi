@@ -12,6 +12,13 @@ const handleResponse = async (res) => {
 
 export const fetchReviews = () => fetch(REVIEWS_URL).then(handleResponse);
 
+export const submitProductReview = (review) =>
+  fetch(REVIEWS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(review)
+  }).then(handleResponse);
+
 // Creates the review, or replaces it if the id already exists
 export const saveReview = (review) =>
   fetch(`${REVIEWS_URL}/${encodeURIComponent(review.id)}`, {
