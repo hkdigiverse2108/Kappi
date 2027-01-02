@@ -31,8 +31,11 @@ class OrderAddress(BaseModel):
     state: str = Field(min_length=1, max_length=80)
     pincode: str = Field(pattern=r"^\d{6}$")
     country: str = "India"
+    alternatePhone: str = Field(default="", max_length=20)
+    lat: float | None = None
+    lng: float | None = None
 
-    _clean = field_validator("line1", "line2", "city", "state", "pincode", mode="before")(_strip)
+    _clean = field_validator("line1", "line2", "city", "state", "pincode", "alternatePhone", mode="before")(_strip)
 
 
 class CheckoutItem(BaseModel):

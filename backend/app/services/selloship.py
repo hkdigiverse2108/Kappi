@@ -407,6 +407,7 @@ def build_waybill_payload(settings: dict, order: dict, overrides: dict | None = 
         "name": customer.get("name", ""),
         "email": customer.get("email") or pickup.get("email") or "orders@kapeeenterprise.com",
         "phone": customer.get("phone", ""),
+        "alternatePhone": shipping.get("alternatePhone", ""),
         "address1": shipping.get("line1", ""),
         "address2": shipping.get("line2", ""),
         "city": shipping.get("city", ""),

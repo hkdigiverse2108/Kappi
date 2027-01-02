@@ -14,6 +14,7 @@ class AddressCreate(BaseModel):
     type: str = "Home"
     phone: str = Field(min_length=10, max_length=20)
     addressLine1: str = Field(min_length=3, max_length=200)
+    addressLine2: str = Field(default="", max_length=200)
     city: str = Field(min_length=2, max_length=60)
     state: str = Field(min_length=2, max_length=60)
     pincode: str = Field(pattern=r"^\d{6}$")

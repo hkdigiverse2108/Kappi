@@ -10,14 +10,17 @@ import {
   ChevronRight,
   ArrowLeft,
   ChevronDown,
-  ShoppingBag
+  ShoppingBag,
+  MapPin,
+  LocateFixed,
+  Loader2
 } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { Logo } from '../components/common/Logo';
 import { useCartStore } from '../store/useCartStore';
 import { useUserStore } from '../store/useUserStore';
 import { trackInitiateCheckout } from '../utils/metaPixel';
-import { lookupPincode } from '../utils/pincodeLookup';
+import { lookupPincode, reverseGeocodeCoords } from '../utils/pincodeLookup';
 import { CouponField } from '../components/cart/CouponField';
 import { placeOrder, createRazorpayOrder, verifyRazorpayOrder } from '../api/orderApi';
 import { useAdminStore } from '../admin/store/adminStore';
@@ -70,14 +73,21 @@ export const Checkout = () => {
   const savedAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
   const fullName = savedAddress?.name || user?.name || '';
   const [phone, setPhone] = useState(savedAddress?.phone || user?.phone || '');
+  const [alternatePhone, setAlternatePhone] = useState('');
   const [firstName, setFirstName] = useState(fullName.split(' ')[0] || '');
   const [lastName, setLastName] = useState(fullName.split(' ').slice(1).join(' ') || '');
-  const [addressLine, setAddressLine] = useState(savedAddress?.addressLine1 || '');
+  const [houseNo, setHouseNo] = useState(savedAddress?.addressLine1 || '');
+  const [areaStreet, setAreaStreet] = useState('');
+  const [landmark, setLandmark] = useState(savedAddress?.addressLine2 || '');
   const [pincode, setPincode] = useState(savedAddress?.pincode || '');
   const [city, setCity] = useState(savedAddress?.city || '');
   const [state, setState] = useState(savedAddress?.state || '');
   const [country, setCountry] = useState(savedAddress?.country || 'India');
   const [pincodeHint, setPincodeHint] = useState('');
+  const [pincodeAreas, setPincodeAreas] = useState([]);
+  const [geoCoords, setGeoCoords] = useState({ lat: null, lng: null });
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoStatus, setGeoStatus] = useState('');
   // Saved address the order ships to (null while typing a new one); clicking one copies
   // its fields into the address form, where they can be edited
   const [selectedAddressId, setSelectedAddressId] = useState(savedAddress?.id || null);
@@ -89,10 +99,15 @@ export const Checkout = () => {
     setFirstName(name.split(' ')[0] || '');
     setLastName(name.split(' ').slice(1).join(' ') || '');
     if (a?.phone) setPhone(a.phone);
-    setAddressLine(a?.addressLine1 || '');
+    setHouseNo(a?.addressLine1 || '');
+    setAreaStreet('');
+    setLandmark(a?.addressLine2 || '');
     setPincode(a?.pincode || '');
     setCity(a?.city || '');
     setState(a?.state || '');
+    if (a?.pincode && /^\d{6}$/.test(a.pincode)) {
+      handlePincodeChange(a.pincode);
+    }
   };
 
   const handleSelectAddress = (a) => {
@@ -104,10 +119,15 @@ export const Checkout = () => {
 
   const handleNewAddress = () => {
     setSelectedAddressId(null);
-    setAddressLine('');
+    setHouseNo('');
+    setAreaStreet('');
+    setLandmark('');
     setPincode('');
     setCity('');
     setState('');
+    setPincodeAreas([]);
+    setGeoCoords({ lat: null, lng: null });
+    setGeoStatus('');
     setSaveAddress(true);
     setStepErrorMessage('');
   };
@@ -136,22 +156,68 @@ export const Checkout = () => {
   // Falls back to the first available option when the chosen one is not offered
   const selectedPayment = paymentOptions.some((o) => o.id === paymentMethod) ? paymentMethod : paymentOptions[0]?.id;
 
-  // Auto-fill city, state, and country from postalpincode.in
+  // Auto-fill city, state, country, and locality suggestions from postalpincode.in
   const handlePincodeChange = async (val) => {
     const clean = String(val || '').replace(/\D/g, '').slice(0, 6);
     setPincode(clean);
     setPincodeHint('');
-    if (clean.length === 6) {
-      const info = await lookupPincode(clean);
-      if (info.valid) {
-        if (info.city) setCity(info.city);
-        if (info.state) setState(info.state);
-        if (info.country) setCountry(info.country);
-        setPincodeHint('');
-      } else {
-        setPincodeHint('Could not verify pincode automatically — please check or enter city/state manually.');
-      }
+    if (clean.length < 6) {
+      setPincodeAreas([]);
+      return;
     }
+    const info = await lookupPincode(clean);
+    if (info.valid) {
+      if (info.city) setCity(info.city);
+      if (info.state) setState(info.state);
+      if (info.country) setCountry(info.country);
+      setPincodeAreas(info.areas || []);
+      setPincodeHint('');
+    } else {
+      setPincodeAreas([]);
+      setPincodeHint('Could not verify pincode automatically — please check or enter city/state manually.');
+    }
+  };
+
+  // Capture device GPS coordinates and reverse-geocode into structured address fields
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setGeoStatus('Location is not supported by your browser. Please enter your address manually.');
+      return;
+    }
+    setGeoLoading(true);
+    setGeoStatus('Fetching your GPS location...');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setGeoCoords({ lat, lng });
+        const rev = await reverseGeocodeCoords(lat, lng);
+        setGeoLoading(false);
+        if (rev.ok) {
+          if (rev.house && !houseNo.trim()) setHouseNo(rev.house);
+          if (rev.area) setAreaStreet(rev.area);
+          if (rev.landmark && !landmark.trim()) setLandmark(rev.landmark);
+          if (rev.city) setCity(rev.city);
+          if (rev.state) setState(rev.state);
+          if (rev.country) setCountry(rev.country);
+          if (rev.pincode && /^\d{6}$/.test(rev.pincode)) {
+            await handlePincodeChange(rev.pincode);
+          }
+          setGeoStatus('Location detected! Please verify your Flat / House No. & Landmark.');
+        } else {
+          setGeoStatus('GPS coordinates captured. Please fill in your address fields below.');
+        }
+      },
+      (err) => {
+        setGeoLoading(false);
+        if (err?.code === 1) {
+          setGeoStatus('Location permission denied. Please allow location access or type your address manually.');
+        } else {
+          setGeoStatus('Could not detect location. Please enter your address manually.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
   };
 
   const subtotal = getSubtotal();
@@ -196,14 +262,54 @@ export const Checkout = () => {
     );
   }
 
+  const combinedLine1 = [houseNo.trim(), areaStreet.trim()].filter(Boolean).join(', ');
+  const combinedLine2 = landmark.trim()
+    ? landmark.trim().toLowerCase().startsWith('near ')
+      ? landmark.trim()
+      : `Near ${landmark.trim()}`
+    : '';
+
   // Step 1 is not a <form>, so its required fields are checked here before moving to payment
   const handleContinueToPayment = () => {
     const failStep = (message) => setStepErrorMessage(message);
-    const missing = [email, phone, firstName, lastName, addressLine, pincode, city, state].some((v) => !String(v).trim());
+    const missing = [email, phone, firstName, lastName, houseNo, areaStreet, landmark, pincode, city, state].some(
+      (v) => !String(v).trim()
+    );
     if (missing) return failStep('Please fill in all the required (*) fields.');
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return failStep('Please enter a valid email address.');
-    if (phone.replace(/\D/g, '').length < 10) return failStep('Please enter a valid 10-digit mobile number.');
+
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone) || /^(\d)\1{9}$/.test(cleanPhone)) {
+      return failStep('Please enter a valid 10-digit Indian mobile number.');
+    }
+    const cleanAlt = alternatePhone.replace(/\D/g, '');
+    if (cleanAlt && (!/^[6-9]\d{9}$/.test(cleanAlt) || /^(\d)\1{9}$/.test(cleanAlt))) {
+      return failStep('Please enter a valid 10-digit alternate mobile number (or leave it blank).');
+    }
     if (!/^\d{6}$/.test(pincode.trim())) return failStep('Please enter a valid 6-digit pincode.');
+
+    const dummyWords = new Set([
+      'na', 'n/a', 'nil', 'none', 'null', 'test', 'testing', 'asdf', 'qwer', 'xyz', 'abc', 'aaa',
+      '123', '1234', '12345', '0000', 'home', 'house', 'address', 'street', 'road', 'city', 'india', '.', '-', '--'
+    ]);
+    const isGarbage = (val) => {
+      const normalized = String(val || '').trim().toLowerCase();
+      return dummyWords.has(normalized) || /^(\w)\1{2,}$/.test(normalized);
+    };
+
+    if (houseNo.trim().length < 4 || isGarbage(houseNo)) {
+      return failStep('Please enter a complete Flat / House No., Building or Society name.');
+    }
+    if (areaStreet.trim().length < 3 || isGarbage(areaStreet)) {
+      return failStep('Please enter a valid Road / Area / Locality name.');
+    }
+    if (landmark.trim().length < 3 || isGarbage(landmark)) {
+      return failStep('Please enter a valid Nearby Landmark so the delivery partner can locate you.');
+    }
+    if (sameText(houseNo, city) || sameText(areaStreet, city) || sameText(combinedLine1, city)) {
+      return failStep('Please enter your full street/building address, not just the city name.');
+    }
+
     setStepErrorMessage('');
     setCurrentStep(2);
   };
@@ -212,7 +318,8 @@ export const Checkout = () => {
   const addressData = {
     name: `${firstName} ${lastName}`.trim(),
     phone: phone.trim(),
-    addressLine1: addressLine.trim(),
+    addressLine1: combinedLine1,
+    addressLine2: combinedLine2,
     city: city.trim(),
     state: state.trim(),
     pincode: pincode.trim()
@@ -226,7 +333,7 @@ export const Checkout = () => {
   const matchingAddress =
     selectedAddress ||
     savedAddresses.find(
-      (a) => sameText(a.addressLine1, addressLine) && sameText(a.pincode, pincode) && sameText(a.city, city)
+      (a) => sameText(a.addressLine1, combinedLine1) && sameText(a.pincode, pincode) && sameText(a.city, city)
     );
   // Nothing to save when the order ships to the unchanged default address
   const canSaveAddress = isLoggedIn && !(matchingAddress?.isDefault && !selectedAddressEdited);
@@ -238,7 +345,17 @@ export const Checkout = () => {
 
     const orderPayload = {
       customer: { name: `${firstName} ${lastName}`.trim(), phone: phone.trim(), email: email.trim() },
-      shippingAddress: { line1: addressLine, city, state, pincode: pincode.trim(), country: country.trim() || 'India' },
+      shippingAddress: {
+        line1: combinedLine1,
+        line2: combinedLine2,
+        city: city.trim(),
+        state: state.trim(),
+        pincode: pincode.trim(),
+        country: country.trim() || 'India',
+        alternatePhone: alternatePhone.replace(/\D/g, '').slice(0, 10),
+        lat: geoCoords.lat,
+        lng: geoCoords.lng
+      },
       items: items.map((i) => ({
         productId: i.productId,
         variantId: i.variantId || null,
@@ -445,10 +562,45 @@ export const Checkout = () => {
                       className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
                     />
                   </div>
+                  <div>
+                    <label className="block font-bold text-ink mb-1">Alternate Mobile Number (Optional)</label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]{10}"
+                      maxLength={10}
+                      value={alternatePhone}
+                      onChange={(e) => setAlternatePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="Optional backup 10-digit number"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div className="pt-4 border-t border-emerald-soft">
-                  <h2 className="font-serif text-xl font-bold text-ink mb-3">Shipping Address</h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 className="font-serif text-xl font-bold text-ink">Shipping Address</h2>
+                    <button
+                      type="button"
+                      onClick={handleUseCurrentLocation}
+                      disabled={geoLoading}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald/10 text-emerald hover:bg-emerald/20 transition-colors disabled:opacity-60"
+                    >
+                      {geoLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <LocateFixed className="w-3.5 h-3.5" />
+                      )}
+                      {geoLoading ? 'Detecting...' : 'Use My Current Location'}
+                    </button>
+                  </div>
+
+                  {geoStatus && (
+                    <div className="mb-3 px-3 py-2 rounded-xl bg-emerald/5 border border-emerald/20 text-[11px] text-emerald-900 flex items-center gap-2">
+                      <MapPin className="w-3.5 h-3.5 text-emerald shrink-0" />
+                      <span>{geoStatus}</span>
+                    </div>
+                  )}
 
                   <div className="space-y-4 text-xs">
                     <div className="grid grid-cols-2 gap-4">
@@ -475,15 +627,58 @@ export const Checkout = () => {
                     </div>
 
                     <div>
-                      <label className="block font-bold text-ink mb-1">Flat, House No., Building, Street *</label>
+                      <label className="block font-bold text-ink mb-1">Flat / House No., Building / Society *</label>
                       <input
                         type="text"
                         required
-                        value={addressLine}
-                        onChange={(e) => setAddressLine(e.target.value)}
-                        placeholder="e.g. 402, Green Glen Layout, Bellandur"
+                        value={houseNo}
+                        onChange={(e) => setHouseNo(e.target.value)}
+                        placeholder="e.g. A-402, Shantiniketan Residency"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
                       />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block font-bold text-ink mb-1">Road / Area / Locality *</label>
+                        <input
+                          type="text"
+                          required
+                          value={areaStreet}
+                          onChange={(e) => setAreaStreet(e.target.value)}
+                          placeholder="e.g. Katargam Main Road"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
+                        />
+                        {pincodeAreas.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {pincodeAreas.slice(0, 6).map((area) => (
+                              <button
+                                key={area}
+                                type="button"
+                                onClick={() => setAreaStreet(area)}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+                                  areaStreet.trim().toLowerCase() === area.toLowerCase()
+                                    ? 'bg-emerald text-white border-emerald'
+                                    : 'bg-cream border-emerald-soft text-ink/80 hover:border-emerald'
+                                }`}
+                              >
+                                {area}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <label className="block font-bold text-ink mb-1">Nearby Landmark *</label>
+                        <input
+                          type="text"
+                          required
+                          value={landmark}
+                          onChange={(e) => setLandmark(e.target.value)}
+                          placeholder="e.g. Near Gajera School / HP Petrol Pump"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-soft focus:border-emerald outline-none"
+                        />
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

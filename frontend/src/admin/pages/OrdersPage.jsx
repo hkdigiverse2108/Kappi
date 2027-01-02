@@ -25,7 +25,8 @@ import {
   ArrowRight,
   Tags,
   RefreshCw,
-  Download
+  Download,
+  MapPin
 } from 'lucide-react';
 import { useAdminStore } from '../store/adminStore';
 import { syncAllTracking } from '../../api/orderApi';
@@ -1159,7 +1160,24 @@ export const OrdersPage = () => {
               <div className="p-4 rounded-2xl bg-white dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 space-y-1.5">
                 <span className="text-stone-400 font-bold uppercase text-[10px]">Delivery Address</span>
                 <p className="font-semibold text-stone-800 dark:text-stone-200">{selectedOrder.shippingAddress.line1}</p>
+                {selectedOrder.shippingAddress.line2 && (
+                  <p className="text-stone-500">{selectedOrder.shippingAddress.line2}</p>
+                )}
                 <p className="text-stone-500">{selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state} - {selectedOrder.shippingAddress.pincode}</p>
+                {selectedOrder.shippingAddress.alternatePhone && (
+                  <p className="text-stone-500">Alt Phone: {selectedOrder.shippingAddress.alternatePhone}</p>
+                )}
+                {selectedOrder.shippingAddress.lat != null && selectedOrder.shippingAddress.lng != null && (
+                  <a
+                    href={`https://maps.google.com/?q=${selectedOrder.shippingAddress.lat},${selectedOrder.shippingAddress.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold hover:underline pt-0.5"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    View on Google Maps
+                  </a>
+                )}
                 {selectedOrder.fulfillment?.courier && (
                   <p className="text-emerald-600 font-medium">
                     Partner: {selectedOrder.fulfillment.courier}
