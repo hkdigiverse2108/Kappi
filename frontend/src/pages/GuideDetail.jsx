@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Clock, User, ArrowLeft, Share2, Sparkles, ShoppingBag } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
@@ -26,20 +26,20 @@ export const GuideDetail = () => {
       <Helmet>
         <title>{`${guide.title} | KAPEE Cleaning Guides`}</title>
         <meta name="description" content={guide.excerpt} />
-        <link rel="canonical" href={`https://kapee-enterprise.com/guides/${guide.slug}`} />
+        <link rel="canonical" href={`https://kapeeenterprise.com/guides/${guide.slug}`} />
 
         {/* OpenGraph */}
         <meta property="og:type" content="article" />
-        <meta property="og:url" content={`https://kapee-enterprise.com/guides/${guide.slug}`} />
+        <meta property="og:url" content={`https://kapeeenterprise.com/guides/${guide.slug}`} />
         <meta property="og:title" content={`${guide.title} | KAPEE Cleaning Guides`} />
         <meta property="og:description" content={guide.excerpt} />
-        <meta property="og:image" content={guide.image?.startsWith('http') ? guide.image : `https://kapee-enterprise.com${guide.image}`} />
+        <meta property="og:image" content={guide.image?.startsWith('http') ? guide.image : `https://kapeeenterprise.com${guide.image}`} />
 
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={`${guide.title} | KAPEE Cleaning Guides`} />
         <meta name="twitter:description" content={guide.excerpt} />
-        <meta name="twitter:image" content={guide.image?.startsWith('http') ? guide.image : `https://kapee-enterprise.com${guide.image}`} />
+        <meta name="twitter:image" content={guide.image?.startsWith('http') ? guide.image : `https://kapeeenterprise.com${guide.image}`} />
 
         {/* Article Schema */}
         <script type="application/ld+json">
@@ -48,7 +48,7 @@ export const GuideDetail = () => {
             "@type": "Article",
             "headline": guide.title,
             "description": guide.excerpt,
-            "image": guide.image?.startsWith('http') ? guide.image : `https://kapee-enterprise.com${guide.image}`,
+            "image": guide.image?.startsWith('http') ? guide.image : `https://kapeeenterprise.com${guide.image}`,
             "author": {
               "@type": "Organization",
               "name": "KAPEE Cleaning Lab"
@@ -58,12 +58,12 @@ export const GuideDetail = () => {
               "name": "KAPEE Enterprise",
               "logo": {
                 "@type": "ImageObject",
-                "url": "https://kapee-enterprise.com/favicon.png"
+                "url": "https://kapeeenterprise.com/favicon.png"
               }
             },
             "mainEntityOfPage": {
               "@type": "WebPage",
-              "@id": `https://kapee-enterprise.com/guides/${guide.slug}`
+              "@id": `https://kapeeenterprise.com/guides/${guide.slug}`
             }
           })}
         </script>
@@ -80,7 +80,7 @@ export const GuideDetail = () => {
       {/* Header */}
       <div className="space-y-4">
         <span className="text-xs font-bold uppercase tracking-widest text-emerald">
-          {guide.category} • {guide.readTime}
+          {guide.category} â€¢ {guide.readTime}
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink leading-tight">
           {guide.title}
@@ -88,7 +88,7 @@ export const GuideDetail = () => {
         <div className="flex items-center justify-between text-xs text-muted pt-2 border-b border-emerald-soft pb-4">
           <div className="flex items-center gap-2">
             <span className="font-bold text-ink">By {guide.author}</span>
-            <span>•</span>
+            <span>â€¢</span>
             <span>Published {guide.date}</span>
           </div>
           <button
@@ -132,7 +132,7 @@ export const GuideDetail = () => {
           <div>
             <span className="text-[10px] uppercase font-bold text-emerald">Recommended Tool for This Hack</span>
             <h4 className="font-serif font-bold text-base text-ink">{relatedProduct.title}</h4>
-            <p className="text-xs text-muted mt-0.5">₹{relatedProduct.basePrice} (Pack of 5 with Free Delivery)</p>
+            <p className="text-xs text-muted mt-0.5">â‚¹{relatedProduct.basePrice} (Pack of 5 with Free Delivery)</p>
           </div>
         </div>
 

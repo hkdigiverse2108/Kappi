@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, ArrowRight, Clock, BookOpen, Tag } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
@@ -23,12 +23,12 @@ export const Guides = () => {
           name="description"
           content="Learn how to remove tile grout stains, clean white sneaker soles, descaling tips, and the science behind melamine foam."
         />
-        <link rel="canonical" href="https://kapee-enterprise.com/guides" />
+        <link rel="canonical" href="https://kapeeenterprise.com/guides" />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://kapee-enterprise.com/guides" />
+        <meta property="og:url" content="https://kapeeenterprise.com/guides" />
         <meta property="og:title" content="Cleaning Guides & Expert Stain Hacks | KAPEE Enterprise" />
         <meta property="og:description" content="Step-by-step cleaning hacks for tile grout, white sneakers, kitchen grease, and more." />
-        <meta property="og:image" content="https://kapee-enterprise.com/hero_banner.png" />
+        <meta property="og:image" content="https://kapeeenterprise.com/hero_banner.png" />
       </Helmet>
 
       {/* Header */}
@@ -88,7 +88,7 @@ export const Guides = () => {
                 <div className="flex items-center gap-2 text-[11px] text-muted">
                   <Clock className="w-3.5 h-3.5" />
                   <span>{guide.readTime}</span>
-                  <span>•</span>
+                  <span>â€¢</span>
                   <span>{guide.date}</span>
                 </div>
 

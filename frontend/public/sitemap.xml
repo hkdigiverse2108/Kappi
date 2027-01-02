@@ -2,90 +2,84 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Core Static Pages -->
   <url>
-    <loc>https://kapee-enterprise.com/</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/shop</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/shop</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/about</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/about</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/contact</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/contact</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/faqs</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/faqs</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/guides</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/guides</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
 
-  <!-- Product Pages -->
+  <!-- Active Product Pages -->
   <url>
-    <loc>https://kapee-enterprise.com/product/kapee-magic-eraser-standard</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/product/kapee-magic-eraser-standard</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/product/kapee-magic-eraser-jumbo</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/product/kapee-dual-layer-magic-eraser-pack-of-4</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/product/kitchen-heavy-duty-scrub-pad</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/product/kapee-magic-eraser-kit-8-in-1</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://kapee-enterprise.com/product/family-value-mega-deep-clean-hamper</loc>
-    <lastmod>2026-10-22</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
   </url>
 
   <!-- Cleaning Guides -->
   <url>
-    <loc>https://kapee-enterprise.com/guides/how-to-remove-tough-tile-grout-stains</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/guides/how-to-remove-tough-tile-grout-stains</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/guides/make-old-white-sneakers-look-brand-new</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/guides/make-old-white-sneakers-look-brand-new</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/guides/science-behind-melamine-foam-magic-erasers</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/guides/science-behind-melamine-foam-magic-erasers</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kapee-enterprise.com/guides/kitchen-chimney-grease-cleaning-hacks</loc>
-    <lastmod>2026-10-22</lastmod>
+    <loc>https://kapeeenterprise.com/guides/kitchen-chimney-grease-cleaning-hacks</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

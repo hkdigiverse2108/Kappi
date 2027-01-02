@@ -16,7 +16,10 @@ async def get_max_sort_order(db) -> int:
 
 
 async def get_product_by_slug_or_id(db, key: str):
-    return await db[PRODUCT_COLLECTION].find_one({"$or": [{"slug": key}, {"id": key}]}, {"_id": 0})
+    return await db[PRODUCT_COLLECTION].find_one(
+        {"$or": [{"slug": key}, {"id": key}, {"legacySlugs": key}]},
+        {"_id": 0},
+    )
 
 
 async def get_products_by_ids(db, product_ids: list[str]):

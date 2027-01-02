@@ -1,12 +1,11 @@
 # Robots.txt for KAPEE Enterprise
 User-agent: *
 Allow: /
+Disallow: /admin
 Disallow: /checkout
 Disallow: /account
 Disallow: /order-success
-
-# Crawl Delay
-Crawl-delay: 1
+Disallow: /track-order
 
 # Sitemap Location
-Sitemap: https://kapee-enterprise.com/sitemap.xml
+Sitemap: https://kapeeenterprise.com/sitemap.xml

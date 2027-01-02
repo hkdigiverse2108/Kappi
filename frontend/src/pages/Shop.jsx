@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
@@ -40,7 +40,7 @@ export const Shop = () => {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
             "name": "All Products - KAPEE Enterprise",
-            "url": "https://kapee-enterprise.com/shop",
+            "url": "https://kapeeenterprise.com/shop",
             "description": "Complete collection of German melamine magic erasers, kitchen scrub pads, and eco cleaning essentials."
           })}
         </script>
