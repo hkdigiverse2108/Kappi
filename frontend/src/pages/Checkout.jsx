@@ -56,6 +56,10 @@ export const Checkout = () => {
   useEffect(() => {
     const subtotal = items.filter((i) => !i.isFreeGift).reduce((s, i) => s + i.price * i.quantity, 0);
     trackInitiateCheckout(items, subtotal);
+    // Auto-prompt for current location on Checkout open when no saved address is prefilled
+    if (items.length > 0 && !savedAddress?.addressLine1) {
+      handleUseCurrentLocation();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

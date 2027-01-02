@@ -34,24 +34,13 @@ export const lookupPincode = async (rawPin) => {
 export const reverseGeocodeCoords = async (lat, lng) => {
   try {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&format=json&addressdetails=1`,
+      `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&format=json&addressdetails=1`,
       { headers: { Accept: 'application/json' } }
     );
     if (!res.ok) return { ok: false };
     const data = await res.json();
     const addr = data?.address || {};
     const pin = String(addr.postcode || '').replace(/\D/g, '').slice(0, 6);
-    const houseParts = [addr.house_number, addr.building, addr.amenity].filter(Boolean);
-    const areaParts = [
-      addr.road,
-      addr.residential,
-      addr.neighbourhood,
-      addr.suburb,
-      addr.quarter,
-      addr.village,
-      addr.town,
-    ].filter(Boolean);
-    const uniqueAreas = Array.from(new Set(areaParts));
     const city =
       addr.city ||
       addr.town ||
@@ -61,11 +50,40 @@ export const reverseGeocodeCoords = async (lat, lng) => {
       '';
     const state = addr.state || '';
     const country = addr.country || 'India';
-    const landmark = addr.amenity || addr.shop || addr.public_building || addr.suburb || '';
+    const areaParts = [
+      addr.road,
+      addr.neighbourhood,
+      addr.suburb,
+      addr.quarter,
+      addr.village,
+      addr.town,
+    ].filter(Boolean);
+    const uniqueAreas = Array.from(new Set(areaParts));
+    const areaStr = uniqueAreas.slice(0, 2).join(', ');
+    const excludeSet = new Set(
+      [city, state, country, pin, addr.road, addr.suburb].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const houseParts = Array.from(
+      new Set(
+        [
+          addr.house_number,
+          addr.building,
+          addr.residential,
+          addr.commercial,
+          addr.industrial,
+          addr.complex,
+          addr.amenity,
+          data?.name,
+        ]
+          .map((v) => String(v || '').trim())
+          .filter((v) => v && !excludeSet.has(v.toLowerCase()))
+      )
+    );
+    const landmark = addr.amenity || addr.shop || addr.public_building || addr.neighbourhood || addr.suburb || '';
     return {
       ok: true,
-      house: houseParts.join(', '),
-      area: uniqueAreas.slice(0, 2).join(', '),
+      house: houseParts.slice(0, 2).join(', '),
+      area: areaStr,
       landmark: landmark && !uniqueAreas.slice(0, 2).includes(landmark) ? landmark : '',
       pincode: pin,
       city,
