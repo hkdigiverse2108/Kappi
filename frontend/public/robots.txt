@@ -7,5 +7,30 @@ Disallow: /account
 Disallow: /order-success
 Disallow: /track-order
 
+# Explicitly allow AI Search & LLM Crawlers (ChatGPT, Perplexity, Claude, Gemini)
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+
 # Sitemap Location
 Sitemap: https://kapeeenterprise.com/sitemap.xml
