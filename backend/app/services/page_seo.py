@@ -74,6 +74,7 @@ async def _page_values(db, path: str, home: dict, site: str) -> dict | None:
         return {
             "title": f"{title} | Buy Online at Best Price ₹{product.get('basePrice')} | KAPEE Enterprise",
             "description": _summary(f"{subtitle} Free delivery & COD available across India."),
+            "keywords": f"{title}, magic eraser sponge India, melamine foam cleaner, chemical free stain remover, KAPEE Enterprise",
             "ogTitle": f"{title} | KAPEE Enterprise",
             "ogDescription": subtitle,
             "ogImage": _absolute(site, images[0]) if images else "",

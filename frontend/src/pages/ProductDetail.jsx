@@ -348,6 +348,34 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
               : {})
           })}
         </script>
+
+        {/* BreadcrumbList JSON-LD Schema */}
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://kapeeenterprise.com/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Shop",
+                "item": "https://kapeeenterprise.com/shop"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": product.title,
+                "item": `https://kapeeenterprise.com/product/${product.slug}`
+              }
+            ]
+          })}
+        </script>
       </Helmet>
 
       {/* Breadcrumb Navigation + Top Product Hero */}

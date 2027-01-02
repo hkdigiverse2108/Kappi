@@ -1,0 +1,26 @@
+# KAPEE Enterprise
+
+> India's chemical-free, water-activated melamine magic eraser sponges and eco cleaning essentials. Designed to remove tough kitchen grease, bathroom tile stains, wall marks, sink limescale, and white sneaker scuffs using only plain water.
+
+## Storefront & Key Pages
+- [Home](https://kapeeenterprise.com/): Brand overview, real before/after cleaning results, and featured products.
+- [Shop All Products](https://kapeeenterprise.com/shop): Browse all KAPEE magic erasers and cleaning kits.
+- [Our Story](https://kapeeenterprise.com/about): About KAPEE Enterprise and our chemical-free cleaning mission.
+- [FAQs](https://kapeeenterprise.com/faqs): Common questions on how to use melamine magic erasers, shipping, and COD.
+- [Contact Us](https://kapeeenterprise.com/contact): Customer support and bulk/wholesale enquiries.
+- [Cleaning Guides](https://kapeeenterprise.com/guides): Step-by-step cleaning tips for tiles, sneakers, and kitchens.
+
+## Active Products (INR, Pan-India Delivery & COD Available)
+- [Kapee Magic Eraser – Pack of 5](https://kapeeenterprise.com/product/kapee-magic-eraser-standard): ₹249 (MRP ₹399) — Multi-surface water-activated magic eraser pack for walls, tiles, sinks, and shoes.
+- [Kapee Dual-Layer Magic Eraser – Pack of 4](https://kapeeenterprise.com/product/kapee-dual-layer-magic-eraser-pack-of-4): ₹299 (MRP ₹499) — Dual-layer heavy-duty sponge for stubborn kitchen grease and bathroom stains.
+- [Kapee Magic Eraser Kit – 8-in-1 Complete Cleaning Kit](https://kapeeenterprise.com/product/kapee-magic-eraser-kit-8-in-1): ₹399 (MRP ₹499) — Complete 8-in-1 home cleaning kit for kitchen, bathroom, and footwear.
+
+## Cleaning Guides
+- [How to Remove Tough Tile Grout Stains](https://kapeeenterprise.com/guides/how-to-remove-tough-tile-grout-stains)
+- [Make Old White Sneakers Look Brand New](https://kapeeenterprise.com/guides/make-old-white-sneakers-look-brand-new)
+- [Science Behind Melamine Foam Magic Erasers](https://kapeeenterprise.com/guides/science-behind-melamine-foam-magic-erasers)
+- [Kitchen Chimney Grease Cleaning Hacks](https://kapeeenterprise.com/guides/kitchen-chimney-grease-cleaning-hacks)
+
+## Technical & Indexing
+- [XML Sitemap](https://kapeeenterprise.com/sitemap.xml)
+- [Robots Policy](https://kapeeenterprise.com/robots.txt)
