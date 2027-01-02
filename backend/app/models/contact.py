@@ -1,4 +1,4 @@
-﻿CONTACT_COLLECTION = "contact_content"
+CONTACT_COLLECTION = "contact_content"
 ENQUIRY_COLLECTION = "enquiries"
 
 # The contact page content is a single document with this _id
@@ -27,7 +27,7 @@ DEFAULT_CONTACT_CONTENT = {
             "type": "phone",
             "title": "Helpline Phone",
             "primaryText": "+91 98765 43210",
-            "subtext": "Available Mon-Sat: 9:00 AM â€“ 7:00 PM IST",
+            "subtext": "Available Mon-Sat: 9:00 AM – 7:00 PM IST",
             "actionText": "Call Support Now",
             "actionUrl": "tel:+919876543210",
             "active": True,

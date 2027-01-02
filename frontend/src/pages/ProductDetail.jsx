@@ -362,13 +362,13 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-start">
           {/* ========================================================
-              LEFT COLUMN: STICKY IMAGE GALLERY â€” Happi Planet style
+              LEFT COLUMN: STICKY IMAGE GALLERY — Happi Planet style
               Thumbnails on far left | Large portrait card on right
              ======================================================== */}
           <div className="lg:col-span-6 lg:sticky lg:top-24 z-10 self-start">
             <div className="flex flex-col-reverse sm:flex-row gap-3 items-stretch sm:items-start">
 
-              {/* Thumbnail Strip â€” horizontal row below on mobile, vertical column on left for sm+ */}
+              {/* Thumbnail Strip — horizontal row below on mobile, vertical column on left for sm+ */}
               <div className="flex flex-row sm:flex-col gap-2 shrink-0 w-full sm:w-[68px] overflow-x-auto pb-1 sm:pb-0">
                 {product.images.map((img, idx) => (
                   <button
@@ -405,7 +405,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                 )}
               </div>
 
-              {/* Main Product Image / Video â€” square on mobile, portrait 4/5 card on sm+ */}
+              {/* Main Product Image / Video — square on mobile, portrait 4/5 card on sm+ */}
               {(() => {
                 const hasVideo = Boolean(product.videoUrl?.trim());
                 const totalSlides = product.images.length + (hasVideo ? 1 : 0);
@@ -498,7 +498,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                   )}
                 </div>
 
-                {/* Discount badge â€” top left */}
+                {/* Discount badge — top left */}
                 {!(showMainVideo && product.videoUrl?.trim()) && (
                   <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
                     {product.badge && (
@@ -589,7 +589,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                       {product.viewingCount} people viewing right now
                     </span>
                   )}
-                  {product.viewingCount > 0 && product.soldIn24h > 0 && <span>â€¢</span>}
+                  {product.viewingCount > 0 && product.soldIn24h > 0 && <span>•</span>}
                   {product.soldIn24h > 0 && (
                     <span className="flex items-center gap-1 text-gold-dark">
                       <Flame className="w-3.5 h-3.5 text-gold-dark" />
@@ -604,16 +604,16 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
             <div className="p-3.5 sm:p-4 rounded-2xl bg-[#faf7f2] border border-emerald-soft space-y-1">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:gap-3">
                 <span className="text-2xl sm:text-3xl font-extrabold text-emerald-deep leading-none">
-                  â‚¹{selectedVariant.price}
+                  ₹{selectedVariant.price}
                 </span>
                 <span className="text-sm sm:text-base text-muted line-through">
-                  â‚¹{selectedVariant.mrp}
+                  ₹{selectedVariant.mrp}
                 </span>
                 <span className="text-[11px] sm:text-xs font-bold text-success bg-emerald-soft px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                  Save â‚¹{Math.max(0, (Number(selectedVariant.mrp) || 0) - (Number(selectedVariant.price) || 0))} ({discountPercent}% OFF)
+                  Save ₹{Math.max(0, (Number(selectedVariant.mrp) || 0) - (Number(selectedVariant.price) || 0))} ({discountPercent}% OFF)
                 </span>
               </div>
-              <p className="text-[11px] text-muted">Inclusive of all taxes â€¢ Free shipping on orders â‚¹499+</p>
+              <p className="text-[11px] text-muted">Inclusive of all taxes • Free shipping on orders ₹499+</p>
               {isStockTracked(product) && (
                 <p
                   className={`inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
@@ -647,7 +647,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                   <span className="font-bold text-ink text-xs sm:text-sm">Choose Pack Size:</span>
                   {selectedVariant.price != null && (
                     <span className="text-emerald font-bold text-xs">
-                      â‚¹{Math.round((Number(selectedVariant.price) || 0) / (Number(selectedVariant.pieces) || 1))} / piece
+                      ₹{Math.round((Number(selectedVariant.price) || 0) / (Number(selectedVariant.pieces) || 1))} / piece
                     </span>
                   )}
                 </div>
@@ -674,8 +674,8 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                         {v.name}
                       </span>
                       <div className="flex items-baseline gap-1 mt-1 leading-tight">
-                        <span className="text-sm sm:text-base font-black text-emerald-deep">â‚¹{v.price}</span>
-                        <span className="text-[10px] sm:text-[11px] text-muted/80 line-through">â‚¹{v.mrp}</span>
+                        <span className="text-sm sm:text-base font-black text-emerald-deep">₹{v.price}</span>
+                        <span className="text-[10px] sm:text-[11px] text-muted/80 line-through">₹{v.mrp}</span>
                       </div>
                       <span
                         className={`text-[10px] sm:text-[11px] mt-1 font-medium leading-tight whitespace-nowrap block ${
@@ -683,7 +683,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                         }`}
                       >
                         {isVariantAvailable(product, v)
-                          ? `â‚¹${Math.round((Number(v.price) || 0) / (Number(v.pieces) || 1))}/pc`
+                          ? `₹${Math.round((Number(v.price) || 0) / (Number(v.pieces) || 1))}/pc`
                           : 'Out of stock'}
                       </span>
                     </button>
@@ -752,7 +752,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                   onClick={handleBuyNow}
                   className="btn-gold w-full text-xs sm:text-sm font-bold py-3.5 shadow-gold tracking-wider uppercase flex items-center justify-center gap-2"
                 >
-                  <Zap className="w-4 h-4" /> Buy Now â€¢ Express Checkout
+                  <Zap className="w-4 h-4" /> Buy Now • Express Checkout
                 </button>
               )}
             </div>
@@ -871,8 +871,8 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                   <p className="font-bold">{pincodeStatus.message}</p>
                   {pincodeStatus.valid && (
                     <div className="text-[11px] text-muted mt-1 space-y-0.5">
-                      <p>ðŸ“… {pincodeStatus.date}</p>
-                      <p>ðŸ’µ {pincodeStatus.cod}</p>
+                      <p>📅 {pincodeStatus.date}</p>
+                      <p>💵 {pincodeStatus.cod}</p>
                     </div>
                   )}
                 </div>
@@ -946,7 +946,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                     </ol>
                     {howToUseProTip && (
                       <div className="pt-1 text-[11px] text-emerald-deep bg-emerald-soft/50 p-2.5 rounded-xl">
-                        ðŸ’¡ <strong>Pro Tip:</strong> {howToUseProTip}
+                        💡 <strong>Pro Tip:</strong> {howToUseProTip}
                       </div>
                     )}
                   </div>
@@ -991,7 +991,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                     {cautionSurfaces.length > 0 && (
                     <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/60 space-y-1.5">
                       <p className="font-bold text-rose-800 flex items-center gap-1.5 text-xs">
-                        <X className="w-4 h-4 text-rose-600 shrink-0" /> Caution â€” Do NOT Use On:
+                        <X className="w-4 h-4 text-rose-600 shrink-0" /> Caution — Do NOT Use On:
                       </p>
                       <ul className="text-stone-600 text-xs space-y-1 pl-5 list-disc leading-relaxed">
                         {cautionSurfaces.map((caut, idx) => (
@@ -1064,7 +1064,7 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
             </div>
             {fbtTotalMrp > fbtTotalPrice && (
               <span className="text-xs font-bold text-emerald-800 bg-emerald-100/70 px-3 py-1 rounded-full border border-emerald-200">
-                Combo Savings: Save â‚¹{fbtTotalMrp - fbtTotalPrice} ({fbtSavingsPercent}% OFF)
+                Combo Savings: Save ₹{fbtTotalMrp - fbtTotalPrice} ({fbtSavingsPercent}% OFF)
               </span>
             )}
           </div>
@@ -1084,8 +1084,8 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                     <span className="text-[10px] font-bold text-emerald bg-white px-2 py-0.5 rounded-full border border-emerald/20 inline-block">This Item</span>
                     <p className="text-xs sm:text-sm font-bold text-ink line-clamp-2 mt-1 leading-snug" title={product.title}>{product.title}</p>
                     <div className="flex items-baseline gap-1.5 mt-1">
-                      <span className="text-sm sm:text-base font-extrabold text-emerald-deep">â‚¹{selectedVariant.price}</span>
-                      <span className="text-xs text-muted line-through">â‚¹{selectedVariant.mrp}</span>
+                      <span className="text-sm sm:text-base font-extrabold text-emerald-deep">₹{selectedVariant.price}</span>
+                      <span className="text-xs text-muted line-through">₹{selectedVariant.mrp}</span>
                     </div>
                   </div>
                   <div className="w-6 h-6 rounded-full bg-emerald flex items-center justify-center shrink-0 text-white shadow-xs">
@@ -1111,8 +1111,8 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                       <div className="flex-1 min-w-0">
                         <p className={`text-xs sm:text-sm font-bold line-clamp-2 leading-snug ${fbtSelected[idx] ? 'text-ink' : 'text-muted'}`} title={c.title}>{c.title}</p>
                         <div className="flex items-baseline gap-1.5 mt-1">
-                          <span className={`text-sm sm:text-base font-extrabold ${fbtSelected[idx] ? 'text-emerald-deep' : 'text-muted'}`}>â‚¹{c.basePrice}</span>
-                          <span className="text-xs text-muted line-through">â‚¹{c.baseMrp}</span>
+                          <span className={`text-sm sm:text-base font-extrabold ${fbtSelected[idx] ? 'text-emerald-deep' : 'text-muted'}`}>₹{c.basePrice}</span>
+                          <span className="text-xs text-muted line-through">₹{c.baseMrp}</span>
                         </div>
                       </div>
                       {/* Checkbox */}
@@ -1142,12 +1142,12 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted">Bundle Total</span>
                     <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                      Save â‚¹{fbtTotalMrp - fbtTotalPrice}
+                      Save ₹{fbtTotalMrp - fbtTotalPrice}
                     </span>
                   </div>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-2xl font-black text-emerald-deep">â‚¹{fbtTotalPrice}</span>
-                    <span className="text-sm text-muted line-through">â‚¹{fbtTotalMrp}</span>
+                    <span className="text-2xl font-black text-emerald-deep">₹{fbtTotalPrice}</span>
+                    <span className="text-sm text-muted line-through">₹{fbtTotalMrp}</span>
                   </div>
                 </div>
 

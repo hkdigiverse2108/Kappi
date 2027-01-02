@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Clock, User, ArrowLeft, Share2, Sparkles, ShoppingBag } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
@@ -80,7 +80,7 @@ export const GuideDetail = () => {
       {/* Header */}
       <div className="space-y-4">
         <span className="text-xs font-bold uppercase tracking-widest text-emerald">
-          {guide.category} â€¢ {guide.readTime}
+          {guide.category} • {guide.readTime}
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink leading-tight">
           {guide.title}
@@ -88,7 +88,7 @@ export const GuideDetail = () => {
         <div className="flex items-center justify-between text-xs text-muted pt-2 border-b border-emerald-soft pb-4">
           <div className="flex items-center gap-2">
             <span className="font-bold text-ink">By {guide.author}</span>
-            <span>â€¢</span>
+            <span>•</span>
             <span>Published {guide.date}</span>
           </div>
           <button
@@ -132,7 +132,7 @@ export const GuideDetail = () => {
           <div>
             <span className="text-[10px] uppercase font-bold text-emerald">Recommended Tool for This Hack</span>
             <h4 className="font-serif font-bold text-base text-ink">{relatedProduct.title}</h4>
-            <p className="text-xs text-muted mt-0.5">â‚¹{relatedProduct.basePrice} (Pack of 5 with Free Delivery)</p>
+            <p className="text-xs text-muted mt-0.5">₹{relatedProduct.basePrice} (Pack of 5 with Free Delivery)</p>
           </div>
         </div>
 

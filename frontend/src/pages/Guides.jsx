@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, ArrowRight, Clock, BookOpen, Tag } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
@@ -88,7 +88,7 @@ export const Guides = () => {
                 <div className="flex items-center gap-2 text-[11px] text-muted">
                   <Clock className="w-3.5 h-3.5" />
                   <span>{guide.readTime}</span>
-                  <span>â€¢</span>
+                  <span>•</span>
                   <span>{guide.date}</span>
                 </div>
 

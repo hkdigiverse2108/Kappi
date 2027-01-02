@@ -1,4 +1,4 @@
-﻿OUR_STORY_COLLECTION = "our_story_content"
+OUR_STORY_COLLECTION = "our_story_content"
 
 # The Our Story (/about) page content is a single document with this _id
 OUR_STORY_DOC_ID = "our_story"
@@ -15,7 +15,7 @@ DEFAULT_OUR_STORY_CONTENT = {
     "storyHeading": "Born from a Simple Household Problem",
     "storyParagraph1": "Like millions of Indian families, we struggled with mineral-heavy borewell water in our bathrooms and stubborn mustard oil grease behind our kitchen stove. The only commercial solutions available were bottles of pungent hydrochloric acid and toxic chemical degreasers.",
     "storyParagraph2": "Not only were these chemical cleaners dangerous for our kids and pets to be around, but they also permanently etched tile grout, ruined expensive chrome shower fixtures, and left everyone coughing.",
-    "storyParagraph3": "That led us to formulate and compress high-density German melamine micro-foam right here in India â€” a breakthrough material that lifts years of grime using nothing more than ordinary tap water.",
+    "storyParagraph3": "That led us to formulate and compress high-density German melamine micro-foam right here in India — a breakthrough material that lifts years of grime using nothing more than ordinary tap water.",
     "storyImage": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80",
     "storyImageAlt": "Clean Indian living room",
     "valuesHeading": "The 4 Pillars of KAPEE Enterprise",
@@ -51,7 +51,7 @@ DEFAULT_OUR_STORY_CONTENT = {
         },
     ],
     "ctaHeading": "Join 50,000+ Happy Homes Across India",
-    "ctaSubtext": "Switch to cleaner, brighter living today. Free express delivery on all orders above â‚¹499.",
+    "ctaSubtext": "Switch to cleaner, brighter living today. Free express delivery on all orders above ₹499.",
     "ctaButtonText": "Explore Our Collection",
     "ctaButtonLink": "/shop",
     "seoTitle": "Our Story & Mission | KAPEE Enterprise",
