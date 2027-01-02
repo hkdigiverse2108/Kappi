@@ -1316,9 +1316,6 @@ const ProductDetailView = ({ product, reviews, onReviewAdded, coupons, fbtCandid
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted block mt-0.5">
-                    {rev.date}
-                  </span>
                 </div>
               </div>
 
